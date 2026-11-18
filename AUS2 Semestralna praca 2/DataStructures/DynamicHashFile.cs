@@ -1,0 +1,362 @@
+using System.Collections;
+
+namespace AUS2_Semestralna_praca_2.DataStructures;
+
+// Vygenerované / upravené pomocou AI - Kapitola 1
+public class DynamicHashFile<TKey, TRecord> : IDisposable 
+    where TKey : notnull
+    where TRecord : IRecord<TKey>, new()
+{
+    private readonly string _filePath;
+    private readonly int _blockFactor;
+    private readonly IKeyToBitArray<TKey> _keyConverter;
+    private readonly int _recordSize;
+    private readonly int _blockSize;
+    private FileStream _fileStream;
+
+    private TrieNode _trieRoot;
+    private long _blockCount = 0;
+
+    // Vygenerované / upravené pomocou AI - Kapitola 1
+    public DynamicHashFile(string filePath, int blockFactor, IKeyToBitArray<TKey> keyConverter)
+    {
+        _filePath = filePath;
+        _blockFactor = blockFactor;
+        _keyConverter = keyConverter;
+
+        TRecord sample = new TRecord();
+        _recordSize = sample.GetByteSize();
+        _blockSize = sizeof(int) + (_blockFactor * _recordSize);
+
+        string? directoryPath = Path.GetDirectoryName(_filePath);
+        if (!string.IsNullOrEmpty(directoryPath) && !Directory.Exists(directoryPath))
+        {
+            Directory.CreateDirectory(directoryPath);
+        }
+
+        _fileStream = new FileStream(_filePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+        _trieRoot = new TrieNode();
+        _trieRoot.BlockAddress = 0;
+        _blockCount = 1;
+
+        // Inicializujeme prvý prázdny blok v súbore
+        Block<TKey, TRecord> initialBlock = new Block<TKey, TRecord>(_blockFactor);
+        WriteBlockToFile(0, initialBlock);
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 1, 4
+    public TRecord? Seek(TKey key)
+    {
+        BitArray bits = _keyConverter.ToBitArray(key);
+        TrieNode current = _trieRoot;
+        int depth = 0;
+
+        while (!current.IsLeaf)
+        {
+            if (depth >= bits.Length)
+                break;
+
+            bool bit = bits[depth++];
+            TrieNode? next = bit ? current.Right : current.Left;
+            if (next == null)
+            {
+                // Daná vetva v trie zatiaľ vôbec neexistuje -> záznam tam nemôže byť
+                return default;
+            }
+            current = next;
+        }
+
+        if (current.BlockAddress < 0)
+            return default;
+
+        Block<TKey, TRecord> block = ReadBlockFromFile(current.BlockAddress);
+        for (int i = 0; i < block.ValidCount; i++)
+        {
+            if (EqualityComparer<TKey>.Default.Equals(block.Records[i].Key, key))
+            {
+                return block.Records[i];
+            }
+        }
+
+        return default;
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 1, 4
+    public void Write(TRecord record)
+    {
+        BitArray bits = _keyConverter.ToBitArray(record.Key);
+        TrieNode current = _trieRoot;
+        int depth = 0;
+
+        // Iteratívne nájdeme príslušný listový uzol v trie
+        while (!current.IsLeaf)
+        {
+            bool bit = depth < bits.Length ? bits[depth++] : false;
+            if (bit)
+            {
+                if (current.Right == null)
+                {
+                    // Vetva zatiaľ nemala blok -> alokujeme nový blok
+                    current.Right = new TrieNode { BlockAddress = _blockCount++ };
+                    Block<TKey, TRecord> newEmptyBlock = new Block<TKey, TRecord>(_blockFactor);
+                    WriteBlockToFile(current.Right.BlockAddress, newEmptyBlock);
+                }
+                current = current.Right;
+            }
+            else
+            {
+                if (current.Left == null)
+                {
+                    // Vetva zatiaľ nemala blok -> alokujeme nový blok
+                    current.Left = new TrieNode { BlockAddress = _blockCount++ };
+                    Block<TKey, TRecord> newEmptyBlock = new Block<TKey, TRecord>(_blockFactor);
+                    WriteBlockToFile(current.Left.BlockAddress, newEmptyBlock);
+                }
+                current = current.Left;
+            }
+        }
+
+        Block<TKey, TRecord> block = ReadBlockFromFile(current.BlockAddress);
+
+        if (!block.IsFull)
+        {
+            block.AddRecord(record);
+            WriteBlockToFile(current.BlockAddress, block);
+            return;
+        }
+
+        // Blok je plný -> iteratívne štiepenie (split) bez rekurzie
+        SplitBlockIterative(current, block, depth, record);
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 1, 2, 4
+    private void SplitBlockIterative(TrieNode leafToSplit, Block<TKey, TRecord> fullBlock, int startDepth, TRecord newRecord)
+    {
+        List<TRecord> pendingRecords = new List<TRecord>(fullBlock.Records);
+        pendingRecords.Add(newRecord);
+
+        long originalAddress = leafToSplit.BlockAddress;
+        TrieNode currentLeaf = leafToSplit;
+        int depth = startDepth;
+
+        // Iteratívne prehlbujeme trie strom bez zbytočnej alokácie prázdnych blokov na disku
+        while (true)
+        {
+            List<TRecord> leftList = new List<TRecord>();
+            List<TRecord> rightList = new List<TRecord>();
+
+            foreach (var rec in pendingRecords)
+            {
+                BitArray b = _keyConverter.ToBitArray(rec.Key);
+                bool bitAtDepth = depth < b.Length ? b[depth] : false;
+
+                if (bitAtDepth)
+                {
+                    rightList.Add(rec);
+                }
+                else
+                {
+                    leftList.Add(rec);
+                }
+            }
+
+            // Prípad A: VŠETKY záznamy padli doľava (pravá vetva je prázdna)
+            // ŽIADNY nový blok sa na disku nealokuje!
+            if (rightList.Count == 0)
+            {
+                currentLeaf.BlockAddress = -1; // Už to nie je listový uzol
+                currentLeaf.Left = new TrieNode { BlockAddress = originalAddress };
+                currentLeaf.Right = null; // Pravá vetva zatiaľ neexistuje na disku
+
+                currentLeaf = currentLeaf.Left;
+                depth++;
+                continue;
+            }
+
+            // Prípad B: VŠETKY záznamy padli doprava (ľavá vetva je prázdna)
+            // ŽIADNY nový blok sa na disku nealokuje!
+            if (leftList.Count == 0)
+            {
+                currentLeaf.BlockAddress = -1; // Už to nie je listový uzol
+                currentLeaf.Left = null; // Ľavá vetva zatiaľ neexistuje na disku
+                currentLeaf.Right = new TrieNode { BlockAddress = originalAddress };
+
+                currentLeaf = currentLeaf.Right;
+                depth++;
+                continue;
+            }
+
+            // Prípad C: Došlo k REÁLNEMU rozdeleniu záznamov na dve neprázdne skupiny!
+            // AŽ TERAZ vzniká druhý diskový blok (alokujeme presne JEDEN nový blok).
+            long newAddress = _blockCount++;
+
+            currentLeaf.BlockAddress = -1; // Už to nie je listový uzol
+            currentLeaf.Left = new TrieNode { BlockAddress = originalAddress };
+            currentLeaf.Right = new TrieNode { BlockAddress = newAddress };
+
+            // C1: Obe skupiny sa zmestia do kapacity bloku
+            if (leftList.Count <= _blockFactor && rightList.Count <= _blockFactor)
+            {
+                Block<TKey, TRecord> leftBlock = new Block<TKey, TRecord>(_blockFactor);
+                foreach (var r in leftList) leftBlock.AddRecord(r);
+                WriteBlockToFile(originalAddress, leftBlock);
+
+                Block<TKey, TRecord> rightBlock = new Block<TKey, TRecord>(_blockFactor);
+                foreach (var r in rightList) rightBlock.AddRecord(r);
+                WriteBlockToFile(newAddress, rightBlock);
+
+                break;
+            }
+
+            // C2: Ľavá strana sa nezmestila (pravá sa zmestila)
+            if (leftList.Count > _blockFactor && rightList.Count <= _blockFactor)
+            {
+                Block<TKey, TRecord> rightBlock = new Block<TKey, TRecord>(_blockFactor);
+                foreach (var r in rightList) rightBlock.AddRecord(r);
+                WriteBlockToFile(newAddress, rightBlock);
+
+                pendingRecords = leftList;
+                currentLeaf = currentLeaf.Left;
+                depth++;
+                continue;
+            }
+
+            // C3: Pravá strana sa nezmestila (ľavá sa zmestila)
+            if (rightList.Count > _blockFactor && leftList.Count <= _blockFactor)
+            {
+                Block<TKey, TRecord> leftBlock = new Block<TKey, TRecord>(_blockFactor);
+                foreach (var r in leftList) leftBlock.AddRecord(r);
+                WriteBlockToFile(originalAddress, leftBlock);
+
+                originalAddress = newAddress;
+                pendingRecords = rightList;
+                currentLeaf = currentLeaf.Right;
+                depth++;
+                continue;
+            }
+
+            // C4: Obe strany presahujú kapacitu
+            Block<TKey, TRecord> leftB = new Block<TKey, TRecord>(_blockFactor);
+            for (int i = 0; i < Math.Min(leftList.Count, _blockFactor); i++) leftB.AddRecord(leftList[i]);
+            WriteBlockToFile(originalAddress, leftB);
+
+            Block<TKey, TRecord> rightB = new Block<TKey, TRecord>(_blockFactor);
+            for (int i = 0; i < Math.Min(rightList.Count, _blockFactor); i++) rightB.AddRecord(rightList[i]);
+            WriteBlockToFile(newAddress, rightB);
+
+            List<TRecord> overflow = new List<TRecord>();
+            for (int i = _blockFactor; i < leftList.Count; i++) overflow.Add(leftList[i]);
+            for (int i = _blockFactor; i < rightList.Count; i++) overflow.Add(rightList[i]);
+
+            foreach (var rec in overflow)
+            {
+                Write(rec);
+            }
+            break;
+        }
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 1
+    private Block<TKey, TRecord> ReadBlockFromFile(long blockAddress)
+    {
+        _fileStream.Seek(blockAddress * _blockSize, SeekOrigin.Begin);
+        byte[] buffer = new byte[_blockSize];
+        int readBytes = _fileStream.Read(buffer, 0, _blockSize);
+        if (readBytes < _blockSize)
+        {
+            Array.Clear(buffer, readBytes, _blockSize - readBytes);
+        }
+
+        Block<TKey, TRecord> block = new Block<TKey, TRecord>(_blockFactor);
+        block.FromBytes(buffer, _recordSize);
+        return block;
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 1
+    private void WriteBlockToFile(long blockAddress, Block<TKey, TRecord> block)
+    {
+        _fileStream.Seek(blockAddress * _blockSize, SeekOrigin.Begin);
+        byte[] buffer = block.ToBytes(_recordSize);
+        _fileStream.Write(buffer, 0, buffer.Length);
+        _fileStream.Flush();
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 1
+    public string ShowAllInfo()
+    {
+        var sb = new System.Text.StringBuilder();
+
+        sb.AppendLine(new string('=', 65));
+        sb.AppendLine($"Dynamicky hesovaci subor: '{_filePath}'");
+        sb.AppendLine($"Faktor blokovania: {_blockFactor}, Velkost zaznamu: {_recordSize} B, Velkost bloku: {_blockSize} B");
+        sb.AppendLine($"Celkovy pocet alokovanych blokov: {_blockCount}");
+        sb.AppendLine(new string('-', 65));
+
+        // Listy trie a ich mapovanie
+        List<(string Prefix, long Address)> leaves = new List<(string, long)>();
+        CollectLeavesIterative(_trieRoot, leaves);
+
+        sb.AppendLine("Mapovanie trie (prefixy klucov -> adresa bloku):");
+        foreach (var leaf in leaves)
+        {
+            string prefix = string.IsNullOrEmpty(leaf.Prefix) ? "[koren]" : leaf.Prefix;
+            sb.AppendLine($"  Prefix '{prefix}' -> Blok #{leaf.Address}");
+        }
+        sb.AppendLine(new string('-', 65));
+
+        for (long address = 0; address < _blockCount; address++)
+        {
+            Block<TKey, TRecord> block = ReadBlockFromFile(address);
+            sb.AppendLine($"Blok #{address} (Pocet platnych zaznamov: {block.ValidCount}/{block.BlockFactor}):");
+            if (block.ValidCount == 0)
+            {
+                sb.AppendLine("  -- prazdny blok --");
+            }
+            else
+            {
+                for (int i = 0; i < block.ValidCount; i++)
+                {
+                    sb.AppendLine($"  [{i}] {block.Records[i]}");
+                }
+            }
+        }
+        sb.AppendLine(new string('=', 65));
+
+        return sb.ToString();
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 1, 2, 3, 4
+    private void CollectLeavesIterative(TrieNode root, List<(string Prefix, long Address)> leaves)
+    {
+        // Iteratívny prechod trie pomocou LinkedList
+        LinkedList<(TrieNode Node, string Prefix)> stack = new LinkedList<(TrieNode, string)>();
+        stack.AddLast((root, ""));
+
+        while (stack.Count > 0)
+        {
+            var item = stack.Last!.Value;
+            stack.RemoveLast();
+
+            if (item.Node.IsLeaf)
+            {
+                if (item.Node.BlockAddress >= 0)
+                {
+                    leaves.Add((item.Prefix, item.Node.BlockAddress));
+                }
+                continue;
+            }
+
+            if (item.Node.Right != null)
+                stack.AddLast((item.Node.Right, item.Prefix + "1"));
+            if (item.Node.Left != null)
+                stack.AddLast((item.Node.Left, item.Prefix + "0"));
+        }
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 1
+    public void Dispose()
+    {
+        _fileStream?.Dispose();
+    }
+}
