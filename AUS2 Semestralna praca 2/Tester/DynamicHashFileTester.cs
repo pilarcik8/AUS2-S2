@@ -54,8 +54,8 @@ public class DynamicHashFileTester
             Console.WriteLine("--------------------------------------------------");
 
             int writeCount = 0;
-            int seekFoundCount = 0;
-            int seekNotFoundCount = 0;
+            int findFoundCount = 0;
+            int findNotFoundCount = 0;
 
             for (int operationNumber = 1; operationNumber <= _operationsCount; operationNumber++)
             {
@@ -73,43 +73,43 @@ public class DynamicHashFileTester
                     referenceList.Add(item);
                     writeCount++;
                 }
-                // 2. Operácia Seek
+                // 2. Operácia Find
                 else
                 {
                     // Rozhodneme sa, či budeme hľadať existujúci kľúč (70% pravdepodobnosť) alebo neexistujúci (30%)
-                    bool seekExisting = random.Next(100) < 70;
+                    bool findExisting = random.Next(100) < 70;
 
-                    if (seekExisting && referenceList.Count > 0)
+                    if (findExisting && referenceList.Count > 0)
                     {
                         // Náhodne vyberieme záznam z referenčného zoznamu
                         int randomIndex = random.Next(referenceList.Count);
                         var expectedItem = referenceList[randomIndex];
 
-                        var actualItem = hashFile.Seek(expectedItem.Id);
+                        var actualItem = hashFile.Find(expectedItem.Id);
                         if (actualItem == null)
                         {
-                            throw new InvalidOperationException($"Chyba Seek v operácii #{operationNumber}: Záznam s kľúčom {expectedItem.Id} sa mal nájsť, ale hashFile vrátil null.");
+                            throw new InvalidOperationException($"Chyba Find v operacii #{operationNumber}: Zaznam s klucom {expectedItem.Id} sa mal najst, ale hashFile vratil null.");
                         }
 
                         if (actualItem.Id != expectedItem.Id || actualItem.Name != expectedItem.Name || Math.Abs(actualItem.Salary - expectedItem.Salary) > 0.001)
                         {
-                            throw new InvalidOperationException($"Chyba dát v operácii #{operationNumber}: Hodnoty atribútov nájdeného záznamu nesedia s referenciou. Očakávané: {expectedItem}, Nájdené: {actualItem}");
+                            throw new InvalidOperationException($"Chyba dat v operacii #{operationNumber}: Hodnoty atributov najdeneho zaznamu nesedia s referenciou. Ocakavane: {expectedItem}, Najdene: {actualItem}");
                         }
 
-                        seekFoundCount++;
+                        findFoundCount++;
                     }
                     else
                     {
                         // Hľadáme neexistujúci kľúč (väčší ako akékoľvek doteraz vygenerované ID)
                         int nonExistingId = nextId + random.Next(100, 100000);
-                        var actualItem = hashFile.Seek(nonExistingId);
+                        var actualItem = hashFile.Find(nonExistingId);
 
                         if (actualItem != null)
                         {
-                            throw new InvalidOperationException($"Chyba Seek v operácii #{operationNumber}: Záznam s neexistujúcim kľúčom {nonExistingId} bol nesprávne nájdený!");
+                            throw new InvalidOperationException($"Chyba Find v operacii #{operationNumber}: Zaznam s neexistujucim klucom {nonExistingId} bol nespravne najdeny!");
                         }
 
-                        seekNotFoundCount++;
+                        findNotFoundCount++;
                     }
                 }
 
@@ -119,25 +119,25 @@ public class DynamicHashFileTester
                     // Overíme VŠETKY doteraz vložené záznamy
                     foreach (var refItem in referenceList)
                     {
-                        var foundItem = hashFile.Seek(refItem.Id);
+                        var foundItem = hashFile.Find(refItem.Id);
                         if (foundItem == null)
                         {
-                            throw new InvalidOperationException($"Chyba integrity po operácii #{operationNumber}: Vložený záznam s kľúčom {refItem.Id} sa v dynamickom hešovacom súbore nenašiel.");
+                            throw new InvalidOperationException($"Chyba integrity po operacii #{operationNumber}: Vlozeny zaznam s klucom {refItem.Id} sa v dynamickom hesovacom subore nenasiel.");
                         }
 
                         if (foundItem.Id != refItem.Id || foundItem.Name != refItem.Name || Math.Abs(foundItem.Salary - refItem.Salary) > 0.001)
                         {
-                            throw new InvalidOperationException($"Chyba integrity po operácii #{operationNumber}: Záznam s kľúčom {refItem.Id} má poškodené dáta.");
+                            throw new InvalidOperationException($"Chyba integrity po operacii #{operationNumber}: Zaznam s klucom {refItem.Id} ma poskodene data.");
                         }
                     }
 
-                    Console.WriteLine($"[Op {operationNumber,5}/{_operationsCount}] Kontrola integrity OK (prvkov v subore: {referenceList.Count,4}, Vlozene: {writeCount,4}, Najdene: {seekFoundCount,4}, Nenajdene: {seekNotFoundCount,4})");
+                    Console.WriteLine($"[Op {operationNumber,5}/{_operationsCount}] Kontrola integrity OK (prvkov v subore: {referenceList.Count,4}, Vlozene: {writeCount,4}, Najdene: {findFoundCount,4}, Nenajdene: {findNotFoundCount,4})");
                 }
             }
 
             Console.WriteLine("--------------------------------------------------");
             Console.WriteLine("VSETKY OPERACIE A KONTROLY INTEGRITY PREBEHLI USPESNE!");
-            Console.WriteLine($"Celkovo vykonane vlozenia: {writeCount}, uspesne hladania: {seekFoundCount}, overene nenajdenia: {seekNotFoundCount}");
+            Console.WriteLine($"Celkovo vykonane vlozenia: {writeCount}, uspesne hladania: {findFoundCount}, overene nenajdenia: {findNotFoundCount}");
             Console.WriteLine("--------------------------------------------------");
 
             // Ziskanie textoveho vypisu zo ShowAllInfo()

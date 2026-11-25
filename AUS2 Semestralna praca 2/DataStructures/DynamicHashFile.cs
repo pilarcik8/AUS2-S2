@@ -46,7 +46,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     }
 
     // Vygenerované / upravené pomocou AI - Kapitola 1, 4
-    public TRecord? Seek(TKey key)
+    public TRecord? Find(TKey key)
     {
         BitArray bits = _keyConverter.ToBitArray(key);
         TrieNode current = _trieRoot;
@@ -85,6 +85,11 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     // Vygenerované / upravené pomocou AI - Kapitola 1, 4
     public void Write(TRecord record)
     {
+        if (Find(record.Key) != null)
+        {
+            throw new InvalidOperationException($"Zaznam s klucom '{record.Key}' uz v subore existuje. Kluc musi byt unikatny.");
+        }
+
         BitArray bits = _keyConverter.ToBitArray(record.Key);
         TrieNode current = _trieRoot;
         int depth = 0;
