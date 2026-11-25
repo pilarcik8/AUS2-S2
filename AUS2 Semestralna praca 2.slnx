@@ -1,3 +1,5 @@
 <Solution>
-  <Project Path="AUS2 Semestralna praca 2/AUS2 Semestralna praca 2.csproj" />
+  <Project Path="AUS2 Semestralna praca 2/Data.csproj" />
+  <Project Path="GUI/PoiManagerViewGUI.csproj" />
+  <Project Path="PoiManager/PoiManagerBackEnd.csproj" />
 </Solution>

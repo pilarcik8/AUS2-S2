@@ -1,8 +1,8 @@
 using System.Collections;
 using System.Text;
-using AUS2_Semestralna_praca_2.DataStructures;
+using Data.DataStructures;
 
-namespace AUS2_Semestralna_praca_2;
+namespace Data.Tester;
 
 // Vygenerované / upravené pomocou AI - Kapitola 1
 public class IntKeyToBitArray : IKeyToBitArray<int>

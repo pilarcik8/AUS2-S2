@@ -1,6 +1,6 @@
 namespace AUS2_Semestralna_praca_2;
 
-using AUS2_Semestralna_praca_2.Tester;
+using Data.Tester;
 
 class Program
 {

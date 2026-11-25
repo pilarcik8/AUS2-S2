@@ -1,4 +1,4 @@
-namespace AUS2_Semestralna_praca_2.DataStructures;
+namespace Data.DataStructures;
 
 // Vygenerované / upravené pomocou AI - Kapitola 1
 public class Block<TKey, TRecord> where TRecord : IRecord<TKey>, new()

@@ -1,6 +1,6 @@
-using AUS2_Semestralna_praca_2.DataStructures;
+using Data.DataStructures;
 
-namespace AUS2_Semestralna_praca_2.Tester;
+namespace Data.Tester;
 
 // Vygenerované / upravené pomocou AI - Kapitola 5
 public class DynamicHashFileTester

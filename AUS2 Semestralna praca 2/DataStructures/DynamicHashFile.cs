@@ -1,6 +1,6 @@
 using System.Collections;
 
-namespace AUS2_Semestralna_praca_2.DataStructures;
+namespace Data.DataStructures.DymHashFile;
 
 // Vygenerované / upravené pomocou AI - Kapitola 1
 public class DynamicHashFile<TKey, TRecord> : IDisposable 
