@@ -9,12 +9,13 @@ class Program
         var tester = new DynamicHashFileTester();
 
         tester.TestDynamicHashFile(
-            operationsCount: 10000,
-            writeProbability: 60,
-            seed: 420,
-            blockFactor: 500,
-            checkInterval: 1000,
-            outputFileName: "vystupnySlovnikkk"
+            operationsCount: 100,
+            writeProbability: 50,
+            deleteProbability: 40,
+            findProbability: 10,
+            seed: 1,
+            blockFactor: 50,
+            checkInterval: 1
         );
     }
 }

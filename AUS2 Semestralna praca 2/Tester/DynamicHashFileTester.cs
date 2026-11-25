@@ -1,4 +1,5 @@
 using Data.DataStructures;
+using Data.DataStructures.DymHashFile;
 
 namespace Data.Tester;
 
@@ -6,32 +7,43 @@ namespace Data.Tester;
 public class DynamicHashFileTester
 {
     private int _operationsCount;
-    private int _writeProbability;
+    private int _writeProbability;  
+    private int _deleteProbability;
+    private int _findProbability;
     private int _seed;
     private int _checkInterval;
     private int _blockFactor;
-    private string _outputFileName;
+    private string? _outputFileName;
 
     // Vygenerované / upravené pomocou AI - Kapitola 5
     public void TestDynamicHashFile(
         int operationsCount,
-        int writeProbability,
         int seed,
+        int writeProbability,  
+        int deleteProbability,
+        int findProbability,  
         int blockFactor = 5,
         int checkInterval = 50,
-        string outputFileName = "test_hashfile.bin")
+        string outputFileName = "test.bin")
     {
         _operationsCount = operationsCount;
         _writeProbability = writeProbability;
+        _deleteProbability = deleteProbability;
+        _findProbability = findProbability;
         _seed = seed;
         _blockFactor = blockFactor;
         _checkInterval = checkInterval;
         _outputFileName = outputFileName;
 
+        if (_writeProbability + _deleteProbability + _findProbability != 100)
+        {
+            throw new InvalidOperationException("Suma pravdepodobnosti musi byt 100%!");
+        }
+
         RunDynamicHashFileTest();
     }
 
-    // Vygenerované / upravené pomocou AI - Kapitola 5
+    // Vygenerované / upravené pomocou AI - Kapitola 5, 7
     private void RunDynamicHashFileTest()
     {
         var random = new Random(_seed);
@@ -39,15 +51,22 @@ public class DynamicHashFileTester
         var referenceList = new List<PersonRecord>();
         int nextId = 1;
 
-        string outputFullPath = Path.Combine(Environment.CurrentDirectory, "output", Path.GetFileNameWithoutExtension(_outputFileName) + ".bin");
-        if (File.Exists(outputFullPath))
+        string outputDir = Path.Combine(Environment.CurrentDirectory, "../../..", "output");
+        string binFullPath = Path.Combine(outputDir, Path.GetFileNameWithoutExtension(_outputFileName) + ".bin");
+
+        if (!Directory.Exists(outputDir))
         {
-            File.Delete(outputFullPath);
+            Directory.CreateDirectory(outputDir);
+        }
+
+        if (File.Exists(binFullPath))
+        {
+            File.Delete(binFullPath);
         }
 
         var keyConverter = new IntKeyToBitArray();
 
-        using (var hashFile = new DynamicHashFile<int, PersonRecord>(outputFullPath, _blockFactor, keyConverter))
+        using (var hashFile = new DynamicHashFile<int, PersonRecord>(binFullPath, _blockFactor, keyConverter))
         {
             Console.WriteLine($"Spustam test dynamickeho hesovacieho suboru...");
             Console.WriteLine($"Operacii: {_operationsCount}, Pravdepodobnost vlozenia: {_writeProbability}%, Seed: {_seed}, Faktor blokovania: {_blockFactor}, Interval kontroly: {_checkInterval}");
@@ -56,14 +75,21 @@ public class DynamicHashFileTester
             int writeCount = 0;
             int findFoundCount = 0;
             int findNotFoundCount = 0;
+            int deleteCount = 0;
+            int deleteNotFoundCount = 0;
 
             for (int operationNumber = 1; operationNumber <= _operationsCount; operationNumber++)
             {
-                bool doWrite = random.Next(100) < _writeProbability || referenceList.Count == 0;
+                int roll = random.Next(100);
 
-                // 1. Operácia Write
+                // Ak je referenceList prazdny, vzdy Write
+                bool forceWrite = referenceList.Count == 0;
+                bool doWrite  = forceWrite || roll < _writeProbability;
+                bool doDelete = !doWrite && roll < _writeProbability + _deleteProbability;
+
+                // 1. Operacia Write
                 if (doWrite)
-                {
+                {                    
                     int id = nextId++;
                     string name = $"Person_{id}_{random.Next(1000, 9999)}";
                     double salary = Math.Round(500.0 + (random.NextDouble() * 4500.0), 2);
@@ -73,15 +99,58 @@ public class DynamicHashFileTester
                     referenceList.Add(item);
                     writeCount++;
                 }
-                // 2. Operácia Find
+                // 2. Operacia Delete
+                else if (doDelete)
+                {
+                    // 70%: zmaz existujuci zaznam, 30%: pokus o zmazanie neexistujuceho
+                    bool deleteExisting = random.Next(100) < 70 && referenceList.Count > 0;
+
+                    if (deleteExisting)
+                    {
+                        int randomIndex = random.Next(referenceList.Count);
+                        var itemToDelete = referenceList[randomIndex];
+
+                        hashFile.Delete(itemToDelete.Id);
+                        referenceList.RemoveAt(randomIndex);
+                        deleteCount++;
+
+                        // Overime ze Find vracia null pre zmazany kluc
+                        var shouldBeNull = hashFile.Find(itemToDelete.Id);
+                        if (shouldBeNull != null)
+                        {
+                            throw new InvalidOperationException($"Chyba Delete v operacii #{operationNumber}: Zmazany zaznam s klucom {itemToDelete.Id} bol stale najdeny!");
+                        }
+                    }
+                    else
+                    {
+                        // Pokusime sa zmazat neexistujuci kluc -> musi hodit vynimku
+                        int nonExistingId = nextId + random.Next(100, 100000);
+                        bool exceptionThrown = false;
+                        try
+                        {
+                            hashFile.Delete(nonExistingId);
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            exceptionThrown = true;
+                        }
+
+                        if (!exceptionThrown)
+                        {
+                            throw new InvalidOperationException($"Chyba Delete v operacii #{operationNumber}: Delete pre neexistujuci kluc {nonExistingId} nehodil vynimku!");
+                        }
+
+                        deleteNotFoundCount++;
+                    }
+                }
+                // 3. Operacia Find
                 else
                 {
-                    // Rozhodneme sa, či budeme hľadať existujúci kľúč (70% pravdepodobnosť) alebo neexistujúci (30%)
+                    // Rozhodneme sa, ci budeme hladat existujuci kluc (70%) alebo neexistujuci (30%)
                     bool findExisting = random.Next(100) < 70;
 
                     if (findExisting && referenceList.Count > 0)
                     {
-                        // Náhodne vyberieme záznam z referenčného zoznamu
                         int randomIndex = random.Next(referenceList.Count);
                         var expectedItem = referenceList[randomIndex];
 
@@ -100,7 +169,7 @@ public class DynamicHashFileTester
                     }
                     else
                     {
-                        // Hľadáme neexistujúci kľúč (väčší ako akékoľvek doteraz vygenerované ID)
+                        // Hladame neexistujuci kluc (vacsi ako akekolvek doteraz vygenerovane ID)
                         int nonExistingId = nextId + random.Next(100, 100000);
                         var actualItem = hashFile.Find(nonExistingId);
 
@@ -113,10 +182,10 @@ public class DynamicHashFileTester
                     }
                 }
 
-                // 3. Kontrola celkovej integrity každých _checkInterval operácií alebo na konci
+                // 4. Kontrola celkovej integrity kazdy _checkInterval operacii alebo na konci
                 if (operationNumber % _checkInterval == 0 || operationNumber == _operationsCount)
                 {
-                    // Overíme VŠETKY doteraz vložené záznamy
+                    // Overime VSETKY doteraz vlozene (a nevymazane) zaznamy
                     foreach (var refItem in referenceList)
                     {
                         var foundItem = hashFile.Find(refItem.Id);
@@ -131,24 +200,17 @@ public class DynamicHashFileTester
                         }
                     }
 
-                    Console.WriteLine($"[Op {operationNumber,5}/{_operationsCount}] Kontrola integrity OK (prvkov v subore: {referenceList.Count,4}, Vlozene: {writeCount,4}, Najdene: {findFoundCount,4}, Nenajdene: {findNotFoundCount,4})");
+                    Console.WriteLine($"[Op {operationNumber,5}/{_operationsCount}] Kontrola integrity OK (v subore: {referenceList.Count,4} | W:{writeCount,4} D:{deleteCount,4} F+:{findFoundCount,4} F-:{findNotFoundCount,4} D-:{deleteNotFoundCount,3})");
                 }
             }
 
             Console.WriteLine("--------------------------------------------------");
             Console.WriteLine("VSETKY OPERACIE A KONTROLY INTEGRITY PREBEHLI USPESNE!");
-            Console.WriteLine($"Celkovo vykonane vlozenia: {writeCount}, uspesne hladania: {findFoundCount}, overene nenajdenia: {findNotFoundCount}");
+            Console.WriteLine($"Celkovo: Vlozenia={writeCount}, Zmazania={deleteCount}, Hladania+={findFoundCount}, Hladania-={findNotFoundCount}, Zmazania-neexist={deleteNotFoundCount}");
             Console.WriteLine("--------------------------------------------------");
 
             // Ziskanie textoveho vypisu zo ShowAllInfo()
             string showAllOutput = hashFile.ShowAllInfo();
-
-            // Ulozenie vystupu do vysledkoveho suboru
-            string outputDir = Path.Combine(Environment.CurrentDirectory, "output");
-            if (!Directory.Exists(outputDir))
-            {
-                Directory.CreateDirectory(outputDir);
-            }
 
             string resultTextFile = Path.Combine(outputDir, Path.GetFileNameWithoutExtension(_outputFileName) + ".txt");
 

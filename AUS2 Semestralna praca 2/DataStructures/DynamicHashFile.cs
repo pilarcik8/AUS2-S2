@@ -262,6 +262,125 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         }
     }
 
+    // Vygenerované / upravené pomocou AI - Kapitola 6
+    public void Delete(TKey key)
+    {
+        BitArray bits = _keyConverter.ToBitArray(key);
+
+        // Navigácia trie + ukladanie cesty rodičov (iteratívne, bez rekurzie)
+        // Každá položka: (rodičovský uzol, smeroval som doprava?)
+        List<(TrieNode Parent, bool WentRight)> path = new List<(TrieNode, bool)>();
+
+        TrieNode current = _trieRoot;
+        int depth = 0;
+
+        while (!current.IsLeaf)
+        {
+            if (depth >= bits.Length)
+                break;
+
+            bool bit = bits[depth++];
+            TrieNode? next = bit ? current.Right : current.Left;
+
+            if (next == null)
+            {
+                // Vetva v trie neexistuje -> záznam nemôže byť prítomný
+                throw new InvalidOperationException($"Zaznam s klucom '{key}' neexistuje.");
+            }
+
+            path.Add((current, bit));
+            current = next;
+        }
+
+        if (current.BlockAddress < 0)
+            throw new InvalidOperationException($"Zaznam s klucom '{key}' neexistuje.");
+
+        // Načítame blok a nájdeme záznam
+        Block<TKey, TRecord> block = ReadBlockFromFile(current.BlockAddress);
+
+        int foundIndex = -1;
+        for (int i = 0; i < block.ValidCount; i++)
+        {
+            if (EqualityComparer<TKey>.Default.Equals(block.Records[i].Key, key))
+            {
+                foundIndex = i;
+                break;
+            }
+        }
+
+        if (foundIndex < 0)
+            throw new InvalidOperationException($"Zaznam s klucom '{key}' neexistuje.");
+
+        // Lokálne zmazanie O(1): náhrada posledným záznamom
+        block.Records[foundIndex] = block.Records[block.ValidCount - 1];
+        block.ValidCount--;
+        WriteBlockToFile(current.BlockAddress, block);
+
+        // Merge & Collapse: iteratívne prechod rodičmi smerom nahor
+        int pathIndex = path.Count - 1;
+
+        MergeAndCollapse(current, block, pathIndex, path);
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 6
+    private void MergeAndCollapse(TrieNode current, Block<TKey, TRecord> block, int pathIndex, List<(TrieNode Parent, bool WentRight)> path)
+    {
+        while (pathIndex >= 0)
+        {
+            var (parent, wentRight) = path[pathIndex];
+
+            // Rodič musí mať oboch synov-listy aby sme mohli mergovat
+            TrieNode? leftChild = parent.Left;
+            TrieNode? rightChild = parent.Right;
+
+            if (leftChild == null || rightChild == null)
+                break;
+
+            if (!leftChild.IsLeaf || !rightChild.IsLeaf)
+                break;
+
+            // Načítame oba bloky a overíme podmienku zlúčenia
+            Block<TKey, TRecord> leftBlock = ReadBlockFromFile(leftChild.BlockAddress);
+            Block<TKey, TRecord> rightBlock = ReadBlockFromFile(rightChild.BlockAddress);
+
+            if (leftBlock.ValidCount + rightBlock.ValidCount > _blockFactor)
+                break; // Kapacita presiahnutá -> nemôžeme zlúčiť
+
+            // Zlúčime: všetky záznamy dáme do ľavého bloku (pôvodná adresa)
+            for (int i = 0; i < rightBlock.ValidCount; i++)
+                leftBlock.AddRecord(rightBlock.Records[i]);
+
+            long leftAddress = leftChild.BlockAddress;
+            long rightAddress = rightChild.BlockAddress;
+
+            WriteBlockToFile(leftAddress, leftBlock);
+
+            // Rodič sa stane listom s adresou ľavého bloku
+            parent.BlockAddress = leftAddress;
+            parent.Left = null;
+            parent.Right = null;
+
+            // Orezanie konca súboru ak pravý blok bol posledný
+            if (rightAddress == _blockCount - 1)
+            {
+                _blockCount--;
+                _fileStream.SetLength(_blockCount * _blockSize);
+                _fileStream.Flush();
+            }
+            // Ak ľavý blok bol posledný a pravý je niekde uprostred, skús oreznúť
+            else if (leftAddress == _blockCount - 1)
+            {
+                _blockCount--;
+                _fileStream.SetLength(_blockCount * _blockSize);
+                _fileStream.Flush();
+            }
+            // Inak: pravý blok zostane v súbore (neskôr prepísaný pri novej alokácii)
+            // - ValidCount bude 0, nepredstavuje problém pre FindAlebo Write
+
+            pathIndex--;
+        }
+    }
+
     // Vygenerované / upravené pomocou AI - Kapitola 1
     private Block<TKey, TRecord> ReadBlockFromFile(long blockAddress)
     {
