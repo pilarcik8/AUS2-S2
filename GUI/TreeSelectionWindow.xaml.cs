@@ -1,13 +1,12 @@
 using System.Windows;
-using PoiManager.Model;
 
 namespace GUI
 {
-    // Dialog pri spusteni - pouzivatel zvoli strom, ktory sa pocas behu nemeni
+    // Dialog pri spusteni - pouzivatel zvoli block factor hash suboru.
     // Vygenerovane / upravene pomocou AI - Kapitola 69
     public partial class TreeSelectionWindow : Window
     {
-        public PoiModel.TreeType SelectedTreeType { get; private set; }
+        public int BlockFactor { get; private set; } = 4;
 
         public TreeSelectionWindow()
         {
@@ -17,18 +16,15 @@ namespace GUI
         // Vygenerovane / upravene pomocou AI - Kapitola 69
         private void Ok_Click(object sender, RoutedEventArgs e)
         {
-            if (KDTreeRadio.IsChecked == true)
+            if (!int.TryParse(BlockFactorBox.Text.Trim(), out int value) || value < 1)
             {
-                SelectedTreeType = PoiModel.TreeType.KDTree;
+                ValidationText.Text = "Block factor musí byť celé číslo väčšie ako 0.";
+                BlockFactorBox.Focus();
+                BlockFactorBox.SelectAll();
+                return;
             }
-            else if (HybridQTreeRadio.IsChecked == true)
-            {
-                SelectedTreeType = PoiModel.TreeType.HybridQTree;
-            }
-            else
-            {
-                SelectedTreeType = PoiModel.TreeType.QTree;
-            }
+
+            BlockFactor = value;
 
             DialogResult = true;
         }

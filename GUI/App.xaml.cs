@@ -20,7 +20,8 @@ namespace GUI
                 return;
             }
 
-            var mainWindow = new MainWindow(selection.SelectedTreeType);
+            var mainWindow = new MainWindow(selection.BlockFactor,
+                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoiManager"));
             MainWindow = mainWindow;
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             mainWindow.Show();

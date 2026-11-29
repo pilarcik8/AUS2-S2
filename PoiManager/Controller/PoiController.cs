@@ -28,6 +28,32 @@ namespace PoiManager.Controller
             _model = new PoiModel(blockFactor, dataDirectory);
         }
 
+        public List<PointOfInterest> GetAll() => _model.GetAllPointsOfInterest();
+
+        public List<PointOfInterest> FindAtPosition(string lat1, string lon1, string lat2, string lon2)
+        {
+            double lat = ParseLatitude(lat1), lon = ParseLongitude(lon1);
+            return _model.FindByCoords(lat, lon);
+        }
+
+        public List<PointOfInterest> FindAround(string latText, string lonText, string radiusText)
+        {
+            double lat = ParseLatitude(latText), lon = ParseLongitude(lonText);
+            double radius = ParseDouble(radiusText, "Polomer");
+            if (radius < 0) throw new FormatException("Polomer nesmie byt zaporny.");
+            return _model.GetAllPointsOfInterest().FindAll(p => DistanceMeters(lat, lon, p.Latitude, p.Longitude) <= radius);
+        }
+
+        public PointOfInterest Update(PointOfInterest poi, string name, string description, string address)
+        {
+            return _model.UpdatePOI(poi.Id, name.Trim(), description.Trim(), NullIfEmpty(address));
+        }
+
+        public void Delete(PointOfInterest poi) => _model.DeleteById(poi.Id);
+
+        public List<PointOfInterest> FindByName(string lat1, string lon1, string lat2, string lon2, string name)
+            => FindAtPosition(lat1, lon1, lat2, lon2).FindAll(p => p.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+
         // 1. Vyhladanie POI podla suradnic
         // Vygenerovane / upravene pomocou AI - Kapitola 9
         public List<PointOfInterest> FindByCoords(string latText, string lonText)
@@ -109,19 +135,15 @@ namespace PoiManager.Controller
 
             var faker = new Faker();
             using var writer = new StreamWriter(path);
-            writer.WriteLine("id;name;description;lat;lon;address;created_at;updated_at");
+            writer.WriteLine("id;name;description;lat;lon;created_at;updated_at");
 
             for (int id = 0; id < count; id++)
             {
                 var createdAt = faker.Date.Between(DateTime.UtcNow.AddYears(-5), DateTime.UtcNow);
                 var updatedAt = faker.Date.Between(createdAt, DateTime.UtcNow);
                 // Name max 10 znakov, Description max 12 znakov
-                string name = faker.Address.City().Length > 10
-                    ? faker.Address.City().Substring(0, 10)
-                    : faker.Address.City();
-                string desc = faker.Lorem.Word().Length > 12
-                    ? faker.Lorem.Word().Substring(0, 12)
-                    : faker.Lorem.Word();
+                string name = LimitGeneratedText(faker.Address.City(), 10, "POI");
+                string desc = LimitGeneratedText(faker.Lorem.Word(), 12, "Opis");
                 string address = id % 5 == 0 ? string.Empty : faker.Address.StreetAddress();
 
                 writer.WriteLine(string.Join(";",
@@ -130,10 +152,17 @@ namespace PoiManager.Controller
                     EscapeCsv(desc),
                     faker.Random.Double(minLat, maxLat).ToString("R", CultureInfo.InvariantCulture),
                     faker.Random.Double(minLon, maxLon).ToString("R", CultureInfo.InvariantCulture),
-                    EscapeCsv(address),
                     createdAt.ToString("o", CultureInfo.InvariantCulture),
                     updatedAt.ToString("o", CultureInfo.InvariantCulture)));
             }
+        }
+
+        private static string LimitGeneratedText(string value, int maxLength, string fallback)
+        {
+            string normalized = value.Trim();
+            if (normalized.Length > maxLength)
+                normalized = normalized[..maxLength].TrimEnd();
+            return string.IsNullOrWhiteSpace(normalized) ? fallback : normalized;
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9

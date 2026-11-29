@@ -53,20 +53,25 @@
 
                 <TabItem Header="1. Pozícia">
                     <StackPanel Margin="8">
-                        <TextBlock Style="{StaticResource SectionHeader}" Text="Vyhľadanie bodov POI v obdĺžniku" />
-                        <TextBlock Text="Roh 1 - zemepisná šírka" />
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Vyhľadanie bodov POI na presnej GPS pozícii" />
+                        <TextBlock Text="Zemepisná šírka" />
                         <TextBox x:Name="PosLat1Box" />
-                        <TextBlock Text="Roh 1 - zemepisná dĺžka" />
+                        <TextBlock Text="Zemepisná dĺžka" />
                         <TextBox x:Name="PosLon1Box" />
-                        <TextBlock Text="Roh 2 - zemepisná šírka" />
-                        <TextBox x:Name="PosLat2Box" />
-                        <TextBlock Text="Roh 2 - zemepisná dĺžka" />
-                        <TextBox x:Name="PosLon2Box" />
                         <Button Content="Vyhľadať" Click="FindAtPosition_Click" />
                     </StackPanel>
                 </TabItem>
 
-                <TabItem Header="2. Okolie">
+                <TabItem Header="2. Podľa ID">
+                    <StackPanel Margin="8">
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="Vyhľadanie bodu POI podľa jedinečného ID" />
+                        <TextBlock Text="ID bodu" />
+                        <TextBox x:Name="FindByIdBox" />
+                        <Button Content="Vyhľadať" Click="FindById_Click" />
+                    </StackPanel>
+                </TabItem>
+
+                <TabItem Header="3. Okolie">
                     <StackPanel Margin="8">
                         <TextBlock Style="{StaticResource SectionHeader}" Text="Vyhľadanie bodov POI v okolí GPS pozície" />
                         <TextBlock Text="Zemepisná šírka" />
@@ -79,7 +84,7 @@
                     </StackPanel>
                 </TabItem>
 
-                <TabItem Header="3. Nový bod">
+                <TabItem Header="4. Nový bod">
                     <StackPanel Margin="8">
                         <TextBlock Style="{StaticResource SectionHeader}" Text="Vytvorenie nového bodu POI" />
                         <TextBlock Text="Názov *" />
@@ -97,7 +102,7 @@
                     </StackPanel>
                 </TabItem>
 
-                <TabItem Header="4. Editácia">
+                <TabItem Header="5. Editácia">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="8">
                             <TextBlock Style="{StaticResource SectionHeader}" Text="Editácia bodu POI" />
@@ -105,8 +110,6 @@
                             <TextBox x:Name="EditSearchLatBox" />
                             <TextBlock Text="Zemepisná dĺžka" />
                             <TextBox x:Name="EditSearchLonBox" />
-                            <TextBlock Text="Polomer (m)" />
-                            <TextBox x:Name="EditSearchRadiusBox" />
                             <Button Content="Vyhľadať" Click="EditSearch_Click" />
 
                             <Separator Margin="0,8" />
@@ -118,10 +121,8 @@
                                 <TextBlock Text="Opis *" />
                                 <TextBox x:Name="EditDescBox" Height="60" TextWrapping="Wrap" AcceptsReturn="True"
                                          VerticalScrollBarVisibility="Auto" />
-                                <TextBlock Text="Zemepisná šírka *" />
-                                <TextBox x:Name="EditLatBox" />
-                                <TextBlock Text="Zemepisná dĺžka *" />
-                                <TextBox x:Name="EditLonBox" />
+                                <TextBlock Text="GPS pozícia (nemení sa)" />
+                                <TextBlock x:Name="EditPositionText" Style="{StaticResource Hint}" />
                                 <TextBlock Text="Adresa (voliteľná)" />
                                 <TextBox x:Name="EditAddrBox" />
                                 <Button Content="Uložiť zmeny" Click="EditSave_Click" />
@@ -130,7 +131,7 @@
                     </ScrollViewer>
                 </TabItem>             
 
-                <TabItem Header="5. Odstranenie bodu">
+                <TabItem Header="6. Odstranenie bodu">
                     <StackPanel Margin="8">
                         <TextBlock Style="{StaticResource SectionHeader}" Text="Vyradenie bodu POI" />
                         <TextBlock Text="Zemepisná šírka" />

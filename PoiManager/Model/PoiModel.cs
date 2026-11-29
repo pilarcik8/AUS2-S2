@@ -14,9 +14,10 @@ namespace PoiManager.Model
         private readonly DynamicHashFile<(double, double), PoiRecordByCoords>? _hashByCoords;
 
         private long _nextId = 0;
+        private readonly List<PointOfInterest> _points = new();
         private bool _initialized = false;
 
-        private const string CsvHeader = "id;name;description;lat;lon;address;created_at;updated_at";
+        private const string CsvHeader = "id;name;description;lat;lon;created_at;updated_at";
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
         // Inicializacia oboch dynamickych hashovacich suborov
@@ -33,11 +34,16 @@ namespace PoiManager.Model
                                 idFilePath, blockFactor, new LongKeyToBitArray());
 
             _hashByCoords = new DynamicHashFile<(double, double), PoiRecordByCoords>(
-                                coordFilePath, 2, new CoordsKeyToBitArray());
-            // POZNAMKA: koordinatovy hash ma vzdy blockFactor=2 (max 2 POI na pozicii)
+                                coordFilePath, blockFactor, new CoordsKeyToBitArray());
 
             _initialized = true;
+            foreach (var record in _hashById.GetAllRecords())
+            {
+                _points.Add(record.ToPointOfInterest());
+                if (record.Id >= _nextId) _nextId = record.Id + 1;
+            }
         }
+
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
         // Vyhladanie POI podla ID
@@ -45,19 +51,26 @@ namespace PoiManager.Model
         {
             EnsureInitialized();
             PoiRecordById? rec = _hashById!.Find(id);
+            if (rec != null && !_points.Any(p => p.Id == id)) _points.Add(rec.ToPointOfInterest());
             return rec?.ToPointOfInterest();
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // Vyhladanie POI podla suradnic - vrati max 2 POI na danej pozicii
+        // Koordinatový hash je index pozícií; pri zhode vrátime POI z hlavného hash súboru.
         public List<PointOfInterest> FindByCoords(double lat, double lon)
         {
             EnsureInitialized();
-            PoiRecordByCoords? rec = _hashByCoords!.Find((lat, lon));
+            PoiRecordByCoords? indexRecord = _hashByCoords!.Find((lat, lon));
+            if (indexRecord == null) return new List<PointOfInterest>();
 
-            var result = new List<PointOfInterest>();
-            if (rec != null)
-                result.Add(rec.ToPointOfInterest());
+            var result = new List<PointOfInterest>(2);
+            var first = _hashById!.Find(indexRecord.Id);
+            if (first != null) result.Add(first.ToPointOfInterest());
+            if (indexRecord.SecondId >= 0)
+            {
+                var second = _hashById.Find(indexRecord.SecondId);
+                if (second != null) result.Add(second.ToPointOfInterest());
+            }
             return result;
         }
 
@@ -82,18 +95,14 @@ namespace PoiManager.Model
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // Vlozenie POI do oboch dynamickych hashovacich suborov
-        // Pred vlozenim skontrolujeme max 2 POI na danej pozicii
+        // POI sa uklada do hash súboru podľa ID; koordinátový súbor obsahuje index unikátnych pozícií.
         private void WritePOI(PointOfInterest poi)
         {
             EnsureInitialized();
 
-            // Kontrola: na danej pozicii mozu byt max 2 POI
-            // Suradnicovy hash ma blockFactor=2, takze Write hodi vynimku ak je blok plny
-            // a vsetky zaznamy maju rovnake suradnice (nekonecny split)
-            // Preto explicitne overime pocet POI na danej pozicii
+            // Zadanie povoľuje najviac dva POI na jednej pozícii.
             var existing = FindByCoordsDirect(poi.Latitude, poi.Longitude);
-            if (existing.Count >= 2)
+            if (existing.Count > 0 && existing[0].SecondId >= 0)
             {
                 throw new InvalidOperationException(
                     $"Na pozicii ({poi.Latitude:F5}, {poi.Longitude:F5}) su uz 2 body POI. " +
@@ -104,11 +113,17 @@ namespace PoiManager.Model
             var recById = new PoiRecordById(poi);
             _hashById!.Write(recById);
 
-            // Zapiseme do hash suboru podla suradnic
-            // Suradnicovy hash ma blockFactor=2, pri max 2 rovnakych suradniciach
-            // Write hodi vynimku (unikatnost kluca) - preto pouzivame specialny Write
-            var recByCoords = new PoiRecordByCoords(poi);
-            _hashByCoords!.Write(recByCoords);
+            // Koordinátový kľúč je unikátny: druhý POI na rovnakej pozícii má vlastný ID záznam,
+            // no ďalší indexový záznam nevkladáme.
+            if (existing.Count == 0)
+                _hashByCoords!.Write(new PoiRecordByCoords(poi));
+            else
+            {
+                _hashByCoords!.Delete((poi.Latitude, poi.Longitude));
+                existing[0].SecondId = poi.Id;
+                _hashByCoords.Write(existing[0]);
+            }
+            if (!_points.Any(p => p.Id == poi.Id)) _points.Add(poi);
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
@@ -137,6 +152,7 @@ namespace PoiManager.Model
 
             // Zmazeme stary zaznam z oboch hashov
             _hashById.Delete(id);
+            var remainingAtPosition = _points.Where(p => p.Id != id && p.Latitude == recById.Latitude && p.Longitude == recById.Longitude).ToList();
             _hashByCoords!.Delete((recById.Latitude, recById.Longitude));
 
             // Aktualizujeme hodnoty
@@ -147,7 +163,9 @@ namespace PoiManager.Model
 
             // Zapiseme aktualizovane zaznamy spat do oboch hashov
             _hashById.Write(recById);
-            _hashByCoords.Write(new PoiRecordByCoords(recById.ToPointOfInterest()));
+            _points.RemoveAll(p => p.Id == id);
+            _points.Add(recById.ToPointOfInterest());
+            RebuildCoordsIndex(recById.Latitude, recById.Longitude);
 
             return recById.ToPointOfInterest();
         }
@@ -163,7 +181,19 @@ namespace PoiManager.Model
                 throw new InvalidOperationException($"POI s ID {id} neexistuje.");
 
             _hashById.Delete(id);
-            _hashByCoords!.Delete((recById.Latitude, recById.Longitude));
+            _points.RemoveAll(p => p.Id == id);
+            RebuildCoordsIndex(recById.Latitude, recById.Longitude);
+        }
+
+        private void RebuildCoordsIndex(double lat, double lon)
+        {
+            var key = (lat, lon);
+            if (_hashByCoords!.Find(key) != null) _hashByCoords.Delete(key);
+            var remaining = _points.Where(p => p.Latitude == lat && p.Longitude == lon).Take(2).ToList();
+            if (remaining.Count == 0) return;
+            var index = new PoiRecordByCoords(remaining[0]);
+            if (remaining.Count == 2) index.SecondId = remaining[1].Id;
+            _hashByCoords.Write(index);
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
@@ -196,7 +226,6 @@ namespace PoiManager.Model
                     EscapeCsv(poi.Description),
                     poi.Latitude.ToString("R", CultureInfo.InvariantCulture),
                     poi.Longitude.ToString("R", CultureInfo.InvariantCulture),
-                    EscapeCsv(poi.Address ?? string.Empty),
                     poi.CreatedAt.ToString("o", CultureInfo.InvariantCulture),
                     poi.LastUpdatedAt.ToString("o", CultureInfo.InvariantCulture)));
             }
@@ -219,8 +248,8 @@ namespace PoiManager.Model
                 if (lineNumber == 1 && fields[0].Trim().Equals("id", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                if (fields.Count != 8)
-                    throw new FormatException($"Riadok {lineNumber}: ocakavanych 8 stlpcov, najdenych {fields.Count}.");
+                if (fields.Count != 7)
+                    throw new FormatException($"Riadok {lineNumber}: ocakavanych 7 stlpcov, najdenych {fields.Count}.");
 
                 long id = long.Parse(fields[0], CultureInfo.InvariantCulture);
 
@@ -230,9 +259,9 @@ namespace PoiManager.Model
                     longitude:     double.Parse(fields[4], CultureInfo.InvariantCulture),
                     name:          fields[1],
                     description:   fields[2],
-                    address:       string.IsNullOrEmpty(fields[5]) ? null : fields[5],
-                    createdAt:     DateTime.Parse(fields[6], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                    lastUpdatedAt: DateTime.Parse(fields[7], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+                    address:       null,
+                    createdAt:     DateTime.Parse(fields[5], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                    lastUpdatedAt: DateTime.Parse(fields[6], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
 
                 WritePOI(poi);
 
@@ -246,11 +275,7 @@ namespace PoiManager.Model
         public List<PointOfInterest> GetAllPointsOfInterest()
         {
             EnsureInitialized();
-            // ShowAllInfo prechadza vsetky bloky - na ziskanie vsetkych zaznamov
-            // pouzijeme priamy pristup cez iterator (pridame ho do DynamicHashFile)
-            // Pre teraz vratime prazdny zoznam - implementovane cez ShowAllInfo v GUI
-            // TODO: implementovat GetAllRecords v DynamicHashFile
-            return new List<PointOfInterest>();
+            return _hashById!.GetAllRecords().Select(r => r.ToPointOfInterest()).ToList();
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9

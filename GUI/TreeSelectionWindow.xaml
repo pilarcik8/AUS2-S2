@@ -2,18 +2,16 @@
 <Window x:Class="GUI.TreeSelectionWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="POI Manager - výber dátovej štruktúry" SizeToContent="WidthAndHeight"
+        Title="POI Manager - nastavenie block factoru" SizeToContent="WidthAndHeight"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
     <StackPanel Margin="16" Width="320">
-        <TextBlock Text="Vyberte dátovú štruktúru pre evidenciu bodov POI:" FontWeight="Bold"
+        <TextBlock Text="Zadajte block factor (počet záznamov v jednom bloku):" FontWeight="Bold"
                    TextWrapping="Wrap" Margin="0,0,0,8" />
-
-        <RadioButton x:Name="QTreeRadio" Content="Quad strom" IsChecked="True" Margin="0,3" />
-        <RadioButton x:Name="KDTreeRadio" Content="K-d strom" Margin="0,3" />
-        <RadioButton x:Name="HybridQTreeRadio" Content="Hybridný Quad strom" Margin="0,3" />
+        <TextBox x:Name="BlockFactorBox" Text="4" Margin="0,2,0,6" Padding="2" />
+        <TextBlock x:Name="ValidationText" Foreground="Firebrick" TextWrapping="Wrap" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Vybrať" IsDefault="True" Width="80" Padding="4" Click="Ok_Click" />
+            <Button Content="Pokračovať" IsDefault="True" Width="100" Padding="4" Click="Ok_Click" />
         </StackPanel>
     </StackPanel>
 </Window>

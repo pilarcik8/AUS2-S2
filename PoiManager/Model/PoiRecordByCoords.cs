@@ -17,6 +17,7 @@ namespace PoiManager.Model
         public const int MaxAddressChars     = 50;
 
         public long     Id          { get; set; }
+        public long     SecondId    { get; set; } = -1;
         public double   Latitude    { get; set; }
         public double   Longitude   { get; set; }
         public string   Name        { get; set; } = string.Empty;
@@ -62,6 +63,7 @@ namespace PoiManager.Model
         public int GetByteSize()
         {
             return sizeof(long)   // Id
+                 + sizeof(long)   // optional second POI ID
                  + sizeof(double) // Latitude
                  + sizeof(double) // Longitude
                  + MaxNameChars        * sizeof(char)
@@ -79,6 +81,8 @@ namespace PoiManager.Model
             int offset = 0;
 
             Array.Copy(BitConverter.GetBytes(Id), 0, buf, offset, sizeof(long));
+            offset += sizeof(long);
+            Array.Copy(BitConverter.GetBytes(SecondId), 0, buf, offset, sizeof(long));
             offset += sizeof(long);
 
             Array.Copy(BitConverter.GetBytes(Latitude), 0, buf, offset, sizeof(double));
@@ -108,6 +112,7 @@ namespace PoiManager.Model
             int offset = 0;
 
             Id        = BitConverter.ToInt64(bytes, offset);  offset += sizeof(long);
+            SecondId  = BitConverter.ToInt64(bytes, offset);  offset += sizeof(long);
             Latitude  = BitConverter.ToDouble(bytes, offset); offset += sizeof(double);
             Longitude = BitConverter.ToDouble(bytes, offset); offset += sizeof(double);
 

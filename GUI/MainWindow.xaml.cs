@@ -15,16 +15,19 @@ namespace GUI
         private readonly ObservableCollection<PointOfInterest> _results = new();
         private PointOfInterest? _editTarget;
 
-        public MainWindow(PoiModel.TreeType treeType)
+        public MainWindow(int blockFactor, string dataDirectory)
         {
             InitializeComponent();
 
-            _controller = new PoiController(treeType);
-            Title = $"POI Manager - {treeType}";
-            TreeTypeText.Text = $"Strom: {treeType}";
+            _controller = new PoiController(blockFactor, dataDirectory);
+            TreeTypeText.Text = $"Block factor: {blockFactor}";
+            Title = $"POI Manage";
             ResultsGrid.ItemsSource = _results;
-            SetStatus($"Nová evidencia ({treeType}).");
+            SetStatus($"Nová evidencia.");
         }
+
+        public MainWindow(int blockFactor) : this(blockFactor,
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoiManager")) { }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 67
         private void ShowResults(IEnumerable<PointOfInterest> pois, string header)
@@ -99,8 +102,7 @@ namespace GUI
             EditSelectedText.Text = $"Editujete bod ID {poi.Id}.";
             EditNameBox.Text = poi.Name;
             EditDescBox.Text = poi.Description;
-            EditLatBox.Text = poi.Latitude.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-            EditLonBox.Text = poi.Longitude.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            EditPositionText.Text = $"{poi.Latitude:F5}, {poi.Longitude:F5}";
             EditAddrBox.Text = poi.Address ?? string.Empty;
             EditForm.IsEnabled = true;
         }
@@ -110,7 +112,8 @@ namespace GUI
         {
             _editTarget = null;
             EditSelectedText.Text = "Vyberte bod v tabuľke výsledkov.";
-            EditNameBox.Text = EditDescBox.Text = EditLatBox.Text = EditLonBox.Text = EditAddrBox.Text = string.Empty;
+            EditNameBox.Text = EditDescBox.Text = EditAddrBox.Text = string.Empty;
+            EditPositionText.Text = string.Empty;
             EditForm.IsEnabled = false;
         }
 
@@ -170,7 +173,7 @@ namespace GUI
         // Vygenerovane / upravene pomocou AI - Kapitola 67
         private void ShowAll_Click(object sender, RoutedEventArgs e)
         {
-            Run(() => ShowResults(_controller.GetAll(), "Všetky body"));
+            Run(() => new DatabaseContentsWindow(_controller) { Owner = this }.ShowDialog());
         }
 
         // ---- 1. Vyhladanie v hraniciach ----
@@ -179,8 +182,17 @@ namespace GUI
         private void FindAtPosition_Click(object sender, RoutedEventArgs e)
         {
             Run(() => ShowResults(
-                _controller.FindAtPosition(PosLat1Box.Text, PosLon1Box.Text, PosLat2Box.Text, PosLon2Box.Text),
-                "Body v obdĺžniku"));
+                _controller.FindAtPosition(PosLat1Box.Text, PosLon1Box.Text, "", ""),
+                "Body na pozícii"));
+        }
+
+        private void FindById_Click(object sender, RoutedEventArgs e)
+        {
+            Run(() =>
+            {
+                var poi = _controller.FindById(FindByIdBox.Text);
+                ShowResults(poi is null ? Array.Empty<PointOfInterest>() : new[] { poi }, "Výsledok vyhľadávania podľa ID");
+            });
         }
 
         // ---- 2. Vyhladanie v okoli ----
@@ -216,7 +228,7 @@ namespace GUI
             {
                 ClearEditForm();
                 ShowResults(
-                    _controller.FindAround(EditSearchLatBox.Text, EditSearchLonBox.Text, EditSearchRadiusBox.Text),
+                    _controller.FindByCoords(EditSearchLatBox.Text, EditSearchLonBox.Text),
                     "Body na editáciu");
             });
         }
@@ -231,7 +243,7 @@ namespace GUI
 
             Run(() =>
             {
-                var updatedPoi = _controller.Update(_editTarget, EditNameBox.Text, EditDescBox.Text, EditLatBox.Text, EditLonBox.Text,
+                var updatedPoi = _controller.Update(_editTarget, EditNameBox.Text, EditDescBox.Text,
                     EditAddrBox.Text);
                 for (var index = 0; index < _results.Count; index++)
                 {
@@ -244,16 +256,6 @@ namespace GUI
                 }
                 SetStatus($"Bod ID {updatedPoi.Id} bol upravený.");
             });
-        }
-
-        // ---- 5. Vyhladanie podla nazvu ----
-        // Vygenerovane / upravene pomocou AI - Kapitola 67
-        private void FindByName_Click(object sender, RoutedEventArgs e)
-        {
-            Run(() => ShowResults(
-                _controller.FindByName(NameLat1Box.Text, NameLon1Box.Text, NameLat2Box.Text, NameLon2Box.Text,
-                    NameTextBox.Text),
-                "Body podľa názvu"));
         }
 
         // ---- 6. Vyradenie ----
@@ -289,6 +291,12 @@ namespace GUI
                 ResultsHeader.Text = $"Body na vyradenie - počet: {_results.Count}";
                 SetStatus($"Bod ID {poi.Id} bol vymazaný.");
             });
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            _controller.Dispose();
+            base.OnClosed(e);
         }
     }
 }

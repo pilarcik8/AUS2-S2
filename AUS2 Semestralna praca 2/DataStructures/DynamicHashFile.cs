@@ -450,6 +450,41 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         return sb.ToString();
     }
 
+    public List<TRecord> GetAllRecords()
+    {
+        var records = new List<TRecord>();
+        var leaves = new List<(TrieNode Node, string Prefix)>();
+        var pending = new LinkedList<(TrieNode Node, string Prefix)>();
+        pending.AddLast((_trieRoot, string.Empty));
+
+        while (pending.Count > 0)
+        {
+            var current = pending.First!.Value;
+            pending.RemoveFirst();
+
+            if (current.Node.IsLeaf)
+            {
+                if (current.Node.BlockAddress >= 0)
+                    leaves.Add(current);
+                continue;
+            }
+
+            if (current.Node.Left != null)
+                pending.AddLast((current.Node.Left, current.Prefix + "0"));
+            if (current.Node.Right != null)
+                pending.AddLast((current.Node.Right, current.Prefix + "1"));
+        }
+
+        foreach (var leaf in leaves)
+        {
+            var block = ReadBlockFromFile(leaf.Node.BlockAddress);
+            for (int i = 0; i < block.ValidCount; i++)
+                records.Add(block.Records[i]);
+        }
+
+        return records;
+    }
+
     // Vygenerované / upravené pomocou AI - Kapitola 1, 2, 3, 4
     private void CollectLeavesIterative(TrieNode root, List<(string Prefix, long Address)> leaves)
     {
