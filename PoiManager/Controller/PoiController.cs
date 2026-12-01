@@ -11,8 +11,6 @@ namespace PoiManager.Controller
     // Controller - spracuje vstupy z view (texty z formularov), zvaliduje ich a zavola PoiModel
     public class PoiController : IDisposable
     {
-        private const double EarthRadiusMeters = 6_371_000.0;
-
         public const double AreaMinLat = 47.0;
         public const double AreaMinLon = 16.0;
         public const double AreaMaxLat = 50.0;
@@ -27,21 +25,10 @@ namespace PoiManager.Controller
         {
             _model = new PoiModel(blockFactor, dataDirectory);
         }
-
-        public List<PointOfInterest> GetAll() => _model.GetAllPointsOfInterest();
-
         public List<PointOfInterest> FindAtPosition(string lat1, string lon1, string lat2, string lon2)
         {
             double lat = ParseLatitude(lat1), lon = ParseLongitude(lon1);
             return _model.FindByCoords(lat, lon);
-        }
-
-        public List<PointOfInterest> FindAround(string latText, string lonText, string radiusText)
-        {
-            double lat = ParseLatitude(latText), lon = ParseLongitude(lonText);
-            double radius = ParseDouble(radiusText, "Polomer");
-            if (radius < 0) throw new FormatException("Polomer nesmie byt zaporny.");
-            return _model.GetAllPointsOfInterest().FindAll(p => DistanceMeters(lat, lon, p.Latitude, p.Longitude) <= radius);
         }
 
         public PointOfInterest Update(PointOfInterest poi, string name, string description, string address)
@@ -49,10 +36,10 @@ namespace PoiManager.Controller
             return _model.UpdatePOI(poi.Id, name.Trim(), description.Trim(), NullIfEmpty(address));
         }
 
-        public void Delete(PointOfInterest poi) => _model.DeleteById(poi.Id);
-
-        public List<PointOfInterest> FindByName(string lat1, string lon1, string lat2, string lon2, string name)
-            => FindAtPosition(lat1, lon1, lat2, lon2).FindAll(p => p.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
+        public void Delete(long id) 
+        {
+            _model.DeleteById(id);
+        }
 
         // 1. Vyhladanie POI podla suradnic
         // Vygenerovane / upravene pomocou AI - Kapitola 9
@@ -163,18 +150,6 @@ namespace PoiManager.Controller
             if (normalized.Length > maxLength)
                 normalized = normalized[..maxLength].TrimEnd();
             return string.IsNullOrWhiteSpace(normalized) ? fallback : normalized;
-        }
-
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
-        public static double DistanceMeters(double lat1, double lon1, double lat2, double lon2)
-        {
-            double toRad = Math.PI / 180.0;
-            double dLat  = (lat2 - lat1) * toRad;
-            double dLon  = (lon2 - lon1) * toRad;
-            double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2)
-                     + Math.Cos(lat1 * toRad) * Math.Cos(lat2 * toRad)
-                     * Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-            return 2 * EarthRadiusMeters * Math.Asin(Math.Min(1.0, Math.Sqrt(a)));
         }
 
         private static void ValidateName(string name)

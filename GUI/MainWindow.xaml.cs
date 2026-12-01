@@ -195,15 +195,6 @@ namespace GUI
             });
         }
 
-        // ---- 2. Vyhladanie v okoli ----
-        // Vygenerovane / upravene pomocou AI - Kapitola 67
-
-        private void FindAround_Click(object sender, RoutedEventArgs e)
-        {
-            Run(() => ShowResults(
-                _controller.FindAround(AroundLatBox.Text, AroundLonBox.Text, AroundRadiusBox.Text),
-                "Body v okolí"));
-        }
 
         // ---- 3. Novy bod ----
         // Vygenerovane / upravene pomocou AI - Kapitola 67
@@ -256,15 +247,6 @@ namespace GUI
                 }
                 SetStatus($"Bod ID {updatedPoi.Id} bol upravený.");
             });
-        }
-
-        // ---- 6. Vyradenie ----
-        // Vygenerovane / upravene pomocou AI - Kapitola 67
-        private void DeleteSearch_Click(object sender, RoutedEventArgs e)
-        {
-            Run(() => ShowResults(
-                _controller.FindAround(DeleteLatBox.Text, DeleteLonBox.Text, DeleteRadiusBox.Text),
-                "Body na vyradenie"));
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 67

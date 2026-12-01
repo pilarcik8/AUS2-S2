@@ -16,6 +16,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
 
     private TrieNode _trieRoot;
     private long _blockCount = 0;
+    private readonly LinkedList<long> _freeBlocks = new LinkedList<long>();
 
     // Vygenerované / upravené pomocou AI - Kapitola 1
     public DynamicHashFile(string filePath, int blockFactor, IKeyToBitArray<TKey> keyConverter)
@@ -103,7 +104,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
                 if (current.Right == null)
                 {
                     // Vetva zatiaľ nemala blok -> alokujeme nový blok
-                    current.Right = new TrieNode { BlockAddress = _blockCount++ };
+                    current.Right = new TrieNode { BlockAddress = AllocateBlockAddress() };
                     Block<TKey, TRecord> newEmptyBlock = new Block<TKey, TRecord>(_blockFactor);
                     WriteBlockToFile(current.Right.BlockAddress, newEmptyBlock);
                 }
@@ -114,7 +115,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
                 if (current.Left == null)
                 {
                     // Vetva zatiaľ nemala blok -> alokujeme nový blok
-                    current.Left = new TrieNode { BlockAddress = _blockCount++ };
+                    current.Left = new TrieNode { BlockAddress = AllocateBlockAddress() };
                     Block<TKey, TRecord> newEmptyBlock = new Block<TKey, TRecord>(_blockFactor);
                     WriteBlockToFile(current.Left.BlockAddress, newEmptyBlock);
                 }
@@ -194,7 +195,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
 
             // Prípad C: Došlo k REÁLNEMU rozdeleniu záznamov na dve neprázdne skupiny!
             // AŽ TERAZ vzniká druhý diskový blok (alokujeme presne JEDEN nový blok).
-            long newAddress = _blockCount++;
+            long newAddress = AllocateBlockAddress();
 
             currentLeaf.BlockAddress = -1; // Už to nie je listový uzol
             currentLeaf.Left = new TrieNode { BlockAddress = originalAddress };
@@ -267,7 +268,6 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     {
         BitArray bits = _keyConverter.ToBitArray(key);
 
-        // Navigácia trie + ukladanie cesty rodičov (iteratívne, bez rekurzie)
         // Každá položka: (rodičovský uzol, smeroval som doprava?)
         List<(TrieNode Parent, bool WentRight)> path = new List<(TrieNode, bool)>();
 
@@ -322,7 +322,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         MergeAndCollapse(current, block, pathIndex, path);
     }
 
-    // Vygenerované / upravené pomocou AI - Kapitola 6
+    // Vygenerované / upravené pomocou AI - Kapitola 6,7, 12
     private void MergeAndCollapse(TrieNode current, Block<TKey, TRecord> block, int pathIndex, List<(TrieNode Parent, bool WentRight)> path)
     {
         while (pathIndex >= 0)
@@ -360,25 +360,45 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
             parent.Left = null;
             parent.Right = null;
 
-            // Orezanie konca súboru ak pravý blok bol posledný
-            if (rightAddress == _blockCount - 1)
-            {
-                _blockCount--;
-                _fileStream.SetLength(_blockCount * _blockSize);
-                _fileStream.Flush();
-            }
-            // Ak ľavý blok bol posledný a pravý je niekde uprostred, skús oreznúť
-            else if (leftAddress == _blockCount - 1)
-            {
-                _blockCount--;
-                _fileStream.SetLength(_blockCount * _blockSize);
-                _fileStream.Flush();
-            }
-            // Inak: pravý blok zostane v súbore (neskôr prepísaný pri novej alokácii)
-            // - ValidCount bude 0, nepredstavuje problém pre FindAlebo Write
+            // Pravý blok už nie je referencovaný trie, preto ho uvoľníme.
+            // Pri ďalšom Write sa jeho adresa môže znovu použiť.
+            ReleaseBlockAddress(rightAddress);
 
             pathIndex--;
         }
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 12
+    private long AllocateBlockAddress()
+    {
+        if (_freeBlocks.Count > 0)
+        {
+            long address = _freeBlocks.Last!.Value;
+            _freeBlocks.RemoveLast();
+            return address;
+        }
+
+        return _blockCount++;
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 12, 13
+    private void ReleaseBlockAddress(long address)
+    {
+        if (address < 0 || address >= _blockCount)
+            return;
+
+        if (!_freeBlocks.Contains(address))
+            _freeBlocks.AddLast(address);
+
+        // Zbavíme sa prázdnych blokov na konci súboru
+        while (_blockCount > 1 && _freeBlocks.Contains(_blockCount - 1))
+        {
+            _freeBlocks.Remove(_blockCount - 1);
+            _blockCount--;
+        }
+
+        _fileStream.SetLength(_blockCount * _blockSize);
+        _fileStream.Flush();
     }
 
     // Vygenerované / upravené pomocou AI - Kapitola 1

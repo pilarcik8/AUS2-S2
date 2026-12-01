@@ -31,7 +31,7 @@
         <ToolBarTray DockPanel.Dock="Top">
             <ToolBar>
                 <TextBlock x:Name="TreeTypeText" VerticalAlignment="Center" FontWeight="Bold" Margin="4,0" />
-                <Button Content="Zobraziť všetky" Click="ShowAll_Click" Margin="4,0" />
+                <Button Content="Sekvenčný výpis" Click="ShowAll_Click" Margin="4,0" />
                 <Button Content="Import CSV" Click="Import_Click" Margin="4,0" />
                 <Button Content="Export CSV" Click="Export_Click" Margin="4,0" />
                 <Button Content="Generovať CSV" Click="Generate_Click" Margin="4,0" />
@@ -69,22 +69,9 @@
                         <TextBox x:Name="FindByIdBox" />
                         <Button Content="Vyhľadať" Click="FindById_Click" />
                     </StackPanel>
-                </TabItem>
+                </TabItem>              
 
-                <TabItem Header="3. Okolie">
-                    <StackPanel Margin="8">
-                        <TextBlock Style="{StaticResource SectionHeader}" Text="Vyhľadanie bodov POI v okolí GPS pozície" />
-                        <TextBlock Text="Zemepisná šírka" />
-                        <TextBox x:Name="AroundLatBox" />
-                        <TextBlock Text="Zemepisná dĺžka" />
-                        <TextBox x:Name="AroundLonBox" />
-                        <TextBlock Text="Polomer (m)" />
-                        <TextBox x:Name="AroundRadiusBox" />
-                        <Button Content="Vyhľadať" Click="FindAround_Click" />
-                    </StackPanel>
-                </TabItem>
-
-                <TabItem Header="4. Nový bod">
+                <TabItem Header="3. Nový bod">
                     <StackPanel Margin="8">
                         <TextBlock Style="{StaticResource SectionHeader}" Text="Vytvorenie nového bodu POI" />
                         <TextBlock Text="Názov *" />
@@ -102,7 +89,7 @@
                     </StackPanel>
                 </TabItem>
 
-                <TabItem Header="5. Editácia">
+                <TabItem Header="4. Editácia">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="8">
                             <TextBlock Style="{StaticResource SectionHeader}" Text="Editácia bodu POI" />
@@ -121,8 +108,6 @@
                                 <TextBlock Text="Opis *" />
                                 <TextBox x:Name="EditDescBox" Height="60" TextWrapping="Wrap" AcceptsReturn="True"
                                          VerticalScrollBarVisibility="Auto" />
-                                <TextBlock Text="GPS pozícia (nemení sa)" />
-                                <TextBlock x:Name="EditPositionText" Style="{StaticResource Hint}" />
                                 <TextBlock Text="Adresa (voliteľná)" />
                                 <TextBox x:Name="EditAddrBox" />
                                 <Button Content="Uložiť zmeny" Click="EditSave_Click" />
@@ -131,18 +116,11 @@
                     </ScrollViewer>
                 </TabItem>             
 
-                <TabItem Header="6. Odstranenie bodu">
+                <TabItem Header="5. Odstranenie">
                     <StackPanel Margin="8">
                         <TextBlock Style="{StaticResource SectionHeader}" Text="Vyradenie bodu POI" />
-                        <TextBlock Text="Zemepisná šírka" />
+                        <TextBlock Text="ID" />
                         <TextBox x:Name="DeleteLatBox" />
-                        <TextBlock Text="Zemepisná dĺžka" />
-                        <TextBox x:Name="DeleteLonBox" />
-                        <TextBlock Text="Polomer (m)" />
-                        <TextBox x:Name="DeleteRadiusBox" />
-                        <Button Content="Vyhľadať" Click="DeleteSearch_Click" />
-                        <Separator Margin="0,8" />
-                        <TextBlock Style="{StaticResource Hint}" Text="Vyberte bod v tabuľke výsledkov a potvrďte vymazanie." />
                         <Button Content="Vymazať vybraný bod" Click="Delete_Click" />
                     </StackPanel>
                 </TabItem>
