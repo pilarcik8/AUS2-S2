@@ -25,12 +25,10 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     {
         _filePath = filePath;
         _metadataPath = filePath + ".meta";
-        _blockFactor = blockFactor;
         _keyConverter = keyConverter;
 
         TRecord sample = new TRecord();
         _recordSize = sample.GetByteSize();
-        _blockSize = sizeof(int) + (_blockFactor * _recordSize);
 
         string? directoryPath = Path.GetDirectoryName(_filePath);
         if (!string.IsNullOrEmpty(directoryPath) && !Directory.Exists(directoryPath))
@@ -39,20 +37,33 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         }
 
         bool existingFile = File.Exists(_filePath) && new FileInfo(_filePath).Length > 0;
-        _fileStream = new FileStream(_filePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
         if (existingFile)
         {
             if (!File.Exists(_metadataPath))
                 throw new InvalidDataException($"Chýba metadata súbor pre hash súbor '{_filePath}'.");
 
+            using FileStream metadataStream = new FileStream(_metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read); // Prístup k súboru: načítanie uloženého block faktora z meta súboru.
+            using BinaryReader reader = new BinaryReader(metadataStream);
+            _blockFactor = reader.ReadInt32();
+        }
+        else
+        {
+            _blockFactor = blockFactor;
+        }
+
+        _blockSize = sizeof(int) + (_blockFactor * _recordSize);
+        _fileStream = new FileStream(_filePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); // Prístup k súboru: otvorenie binárneho hash súboru na čítanie a zápis.
+
+        if (existingFile)
+        {
             LoadStateFromDisk();
         }
         else
         {
             _trieRoot = new TrieNode { BlockAddress = 0 };
             _blockCount = 1;
-            _fileStream.SetLength(_blockSize);
+            _fileStream.SetLength(_blockSize); // Prístup k súboru: vytvorenie priestoru pre prvý blok.
             WriteBlockToFile(0, new Block<TKey, TRecord>(_blockFactor));
         }
     }
@@ -408,16 +419,16 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
             _blockCount--;
         }
 
-        _fileStream.SetLength(_blockCount * _blockSize);
-        _fileStream.Flush();
+        _fileStream.SetLength(_blockCount * _blockSize); // Prístup k súboru: zmenšenie alebo nastavenie veľkosti binárneho súboru.
+        _fileStream.Flush(); // Prístup k súboru: zapísanie zmien do binárneho súboru.
     }
 
     // Vygenerované / upravené pomocou AI - Kapitola 1
     private Block<TKey, TRecord> ReadBlockFromFile(long blockAddress)
     {
-        _fileStream.Seek(blockAddress * _blockSize, SeekOrigin.Begin);
+        _fileStream.Seek(blockAddress * _blockSize, SeekOrigin.Begin); // Prístup k súboru: presun na začiatok požadovaného bloku.
         byte[] buffer = new byte[_blockSize];
-        int readBytes = _fileStream.Read(buffer, 0, _blockSize);
+        int readBytes = _fileStream.Read(buffer, 0, _blockSize); // Prístup k súboru: načítanie bloku z binárneho súboru.
         if (readBytes < _blockSize)
         {
             Array.Clear(buffer, readBytes, _blockSize - readBytes);
@@ -431,10 +442,10 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     // Vygenerované / upravené pomocou AI - Kapitola 1
     private void WriteBlockToFile(long blockAddress, Block<TKey, TRecord> block)
     {
-        _fileStream.Seek(blockAddress * _blockSize, SeekOrigin.Begin);
+        _fileStream.Seek(blockAddress * _blockSize, SeekOrigin.Begin); // Prístup k súboru: presun na začiatok zapisovaného bloku.
         byte[] buffer = block.ToBytes(_recordSize);
-        _fileStream.Write(buffer, 0, buffer.Length);
-        _fileStream.Flush();
+        _fileStream.Write(buffer, 0, buffer.Length); // Prístup k súboru: zápis bloku do binárneho súboru.
+        _fileStream.Flush(); // Prístup k súboru: potvrdenie zápisu bloku na disk.
     }
 
     // Vygenerované / upravené pomocou AI - Kapitola 1
@@ -446,8 +457,10 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         sb.AppendLine($"Dynamicky hesovaci subor: '{_filePath}'");
         sb.AppendLine($"Faktor blokovania: {_blockFactor}, Velkost zaznamu: {_recordSize} B, Velkost bloku: {_blockSize} B");
         sb.AppendLine($"Celkovy pocet alokovanych blokov: {_blockCount}");
+        sb.AppendLine($"Pocet volnych blokov: {_freeBlocks.Count}");
+        sb.AppendLine($"Volne bloky: {(_freeBlocks.Count == 0 ? "ziadne" : string.Join(", ", _freeBlocks))}");
         sb.AppendLine(new string('-', 65));
-
+        /*
         // Listy trie a ich mapovanie
         List<(string Prefix, long Address)> leaves = new List<(string, long)>();
         CollectLeavesIterative(_trieRoot, leaves);
@@ -459,7 +472,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
             sb.AppendLine($"  Prefix '{prefix}' -> Blok #{leaf.Address}");
         }
         sb.AppendLine(new string('-', 65));
-
+        */
         for (long address = 0; address < _blockCount; address++)
         {
             Block<TKey, TRecord> block = ReadBlockFromFile(address);
@@ -591,7 +604,8 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     // Vygenerované / upravené pomocou AI - Kapitola 28
     public void SaveStateToDisk()
     {
-        using (FileStream metadataStream = new FileStream(_metadataPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        string temporaryMetadataPath = _metadataPath + ".tmp";
+        using (FileStream metadataStream = new FileStream(temporaryMetadataPath, FileMode.Create, FileAccess.Write, FileShare.None)) // Prístup k súboru: zápis meta dát do dočasného súboru.
         using (BinaryWriter writer = new BinaryWriter(metadataStream))
         {
             writer.Write(_blockFactor);
@@ -618,37 +632,46 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
             }
         }
 
-        _fileStream.Flush();
+        File.Move(temporaryMetadataPath, _metadataPath, true); // Prístup k súboru: atomické nahradenie meta súboru dokončenými meta dátami.
+
+        _fileStream.Flush(); // Prístup k súboru: potvrdenie zápisu aktuálneho stavu binárneho súboru.
     }
 
     // Vygenerované / upravené pomocou AI - Kapitola 28, 30
     private void LoadStateFromDisk()
     {
-        if (_fileStream.Length == 0 || _fileStream.Length % _blockSize != 0)
-            throw new InvalidDataException($"Hash súbor '{_filePath}' má neplatnú veľkosť.");
-
-        using FileStream metadataStream = new FileStream(_metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using BinaryReader reader = new BinaryReader(metadataStream);
-
-        int storedBlockFactor = reader.ReadInt32();
-        if (storedBlockFactor != _blockFactor)
-            throw new InvalidDataException($"Block factor hash súboru '{_filePath}' sa nezhoduje.");
-
-        _blockCount = reader.ReadInt64();
-        if (_blockCount < 1 || _blockCount * _blockSize != _fileStream.Length)
-            throw new InvalidDataException($"Metadata hash súboru '{_filePath}' obsahujú neplatný počet blokov.");
-
-        _freeBlocks.Clear();
-        int freeBlockCount = reader.ReadInt32();
-        for (int i = 0; i < freeBlockCount; i++)
+        try
         {
-            long address = reader.ReadInt64();
-            if (address < 0 || address >= _blockCount || _freeBlocks.Contains(address))
-                throw new InvalidDataException($"Metadata hash súboru '{_filePath}' obsahujú neplatný free-list.");
-            _freeBlocks.AddLast(address);
-        }
+            using FileStream metadataStream = new FileStream(_metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read); // Prístup k súboru: otvorenie meta súboru na čítanie.
+            using BinaryReader reader = new BinaryReader(metadataStream);
 
-        _trieRoot = ReadTrieNode(reader);
+            int storedBlockFactor = reader.ReadInt32();
+            if (storedBlockFactor != _blockFactor)
+                throw new InvalidDataException($"Meta dáta hash súboru '{_filePath}' sa zmenili počas načítania.");
+
+            if (_fileStream.Length == 0 || _fileStream.Length % _blockSize != 0)
+                throw new InvalidDataException($"Hash súbor '{_filePath}' má neplatnú veľkosť {_fileStream.Length} B pre block size {_blockSize} B.");
+
+            _blockCount = reader.ReadInt64();
+            if (_blockCount < 1 || _blockCount * _blockSize != _fileStream.Length)
+                throw new InvalidDataException($"Meta dáta hash súboru '{_filePath}' obsahujú neplatný počet blokov: uložené={_blockCount}, veľkosť súboru={_fileStream.Length} B, block size={_blockSize} B.");
+
+            _freeBlocks.Clear();
+            int freeBlockCount = reader.ReadInt32();
+            for (int i = 0; i < freeBlockCount; i++)
+            {
+                long address = reader.ReadInt64();
+                if (address < 0 || address >= _blockCount || _freeBlocks.Contains(address))
+                    throw new InvalidDataException($"Metadata hash súboru '{_filePath}' obsahujú neplatný free-list.");
+                _freeBlocks.AddLast(address);
+            }
+
+            _trieRoot = ReadTrieNode(reader);
+        }
+        catch (EndOfStreamException exception)
+        {
+            throw new InvalidDataException($"Meta dáta hash súboru '{_filePath}' sú neúplné alebo poškodené. Databázu treba vytvoriť znova.", exception);
+        }
     }
 
     // Vygenerované / upravené pomocou AI - Kapitola 28

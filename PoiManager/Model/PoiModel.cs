@@ -30,6 +30,13 @@ namespace PoiManager.Model
 
             _hashByCoords = new DynamicHashFile<(long, long), PoiRecordByCoords>(
                                 coordFilePath, blockFactor, new CoordsKeyToBitArray());
+
+            // Po reštarte pokračujeme za najvyšším existujúcim ID, aby sa ID neopakovali.
+            long maxId = _hashById.GetAllRecords()
+                .Select(record => record.Key)
+                .DefaultIfEmpty(-1)
+                .Max();
+            _nextId = maxId + 1;
         }
 
 
@@ -201,7 +208,45 @@ namespace PoiManager.Model
             sb.AppendLine(_hashById!.ShowAllInfo());
             sb.AppendLine("=== HASH SUBOR PODLA SURADNIC ===");
             sb.AppendLine(_hashByCoords!.ShowAllInfo());
+
+            sb.AppendLine("=== KOMPLETNE POI PODLA SURADNIC ===");
+            foreach (PoiRecordByCoords coordinateRecord in _hashByCoords.GetAllRecords())
+            {
+                sb.AppendLine($"Súradnice: {FormatCoordinate(coordinateRecord.Latitude)}, " +
+                              $"{FormatCoordinate(coordinateRecord.Longitude)}");
+
+                PoiRecordById? first = _hashById.Find(coordinateRecord.Id);
+                if (first != null)
+                {
+                    sb.AppendLine("  Prvý POI:");
+                    sb.AppendLine(FormatPoiRecord(first));
+                }
+
+                if (coordinateRecord.SecondId >= 0)
+                {
+                    PoiRecordById? second = _hashById.Find(coordinateRecord.SecondId);
+                    if (second != null)
+                    {
+                        sb.AppendLine("  Druhý POI:");
+                        sb.AppendLine(FormatPoiRecord(second));
+                    }
+                }
+            }
+
             return sb.ToString();
+        }
+
+        private static string FormatPoiRecord(PoiRecordById record)
+        {
+            return
+                $"    ID: {record.Id}\n" +
+                $"    Meno: {record.Name}\n" +
+                $"    Opis: {record.Description}\n" +
+                $"    Zemepisná šírka: {FormatCoordinate(record.Latitude)}\n" +
+                $"    Zemepisná dĺžka: {FormatCoordinate(record.Longitude)}\n" +
+                $"    Adresa: {record.Address ?? "žiadna"}\n" +
+                $"    Vytvorené: {record.CreatedAt:O}\n" +
+                $"    Upravené: {record.UpdatedAt:O}";
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9, 16, 66

@@ -138,8 +138,12 @@ namespace PoiManager.Model
             Description = ReadFixedString(bytes, ref offset, MaxDescriptionChars);
             string addrRaw = ReadFixedString(bytes, ref offset, MaxAddressChars);
 
-            long createdTicks = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
-            long updatedTicks = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
+            long createdTicks = BitConverter.ToInt64(bytes, offset); 
+            offset += sizeof(long);
+
+            long updatedTicks = BitConverter.ToInt64(bytes, offset); 
+            offset += sizeof(long);
+
             bool hasAddress   = bytes[offset] == 1;
 
             CreatedAt = new DateTime(createdTicks, DateTimeKind.Utc);

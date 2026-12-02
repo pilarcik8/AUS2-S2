@@ -1,5 +1,6 @@
 ﻿using System.Configuration;
 using System.Data;
+using System.IO;
 using System.Windows;
 
 namespace GUI
@@ -20,12 +21,33 @@ namespace GUI
                 return;
             }
 
-            var dataDirectory = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoiManager");
-            var mainWindow = new MainWindow(selection.BlockFactor, dataDirectory);
-            MainWindow = mainWindow;
-            ShutdownMode = ShutdownMode.OnMainWindowClose;
-            mainWindow.Show();
+            try
+            {
+                var dataDirectory = System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoiManager");
+                var mainWindow = new MainWindow(selection.BlockFactor, dataDirectory);
+                MainWindow = mainWindow;
+                ShutdownMode = ShutdownMode.OnMainWindowClose;
+                mainWindow.Show();
+            }
+            catch (InvalidDataException exception)
+            {
+                MessageBox.Show(
+                    exception.Message,
+                    "Databáza sa nedá načítať",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                Shutdown();
+            }
+            catch (IOException exception)
+            {
+                MessageBox.Show(
+                    $"Databázové súbory sa nedajú otvoriť: {exception.Message}",
+                    "Chyba databázy",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                Shutdown();
+            }
         }
     }
 

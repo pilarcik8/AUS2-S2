@@ -20,7 +20,6 @@ namespace GUI
             InitializeComponent();
 
             _controller = new PoiController(blockFactor, dataDirectory);
-            TreeTypeText.Text = $"Block factor: {blockFactor}";
             Title = $"POI Manage";
             ResultsGrid.ItemsSource = _results;
             SetStatus($"Nová evidencia.");
@@ -252,14 +251,9 @@ namespace GUI
         // Vygenerovane / upravene pomocou AI - Kapitola 67
         private void Delete_Click(object sender, RoutedEventArgs e)
         {
-            if (ResultsGrid.SelectedItem is not PointOfInterest poi)
-            {
-                MessageBox.Show(this, "Najprv vyberte bod v tabuľke.", "Vyradenie", MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-                return;
-            }
+            string idText = DeleteIdBox.Text;
 
-            var answer = MessageBox.Show(this, $"Naozaj vymazať bod ID {poi.Id} '{poi.Name}'?", "Vyradenie",
+            var answer = MessageBox.Show(this, $"Naozaj vymazať bod s ID {idText}?", "Vyradenie",
                 MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (answer != MessageBoxResult.Yes)
             {
@@ -268,10 +262,11 @@ namespace GUI
 
             Run(() =>
             {
-                //_controller.Delete(poi);
-                _results.Remove(poi);
+                _controller.Delete(idText);
+                ClearResults();
+                DeleteIdBox.Clear();
                 ResultsHeader.Text = $"Body na vyradenie - počet: {_results.Count}";
-                SetStatus($"Bod ID {poi.Id} bol vymazaný.");
+                SetStatus($"Bod ID {idText} bol vymazaný.");
             });
         }
 

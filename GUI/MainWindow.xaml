@@ -122,8 +122,8 @@
                     <StackPanel Margin="8">
                         <TextBlock Style="{StaticResource SectionHeader}" Text="Vyradenie bodu POI" />
                         <TextBlock Text="ID" />
-                        <TextBox x:Name="DeleteLatBox" />
-                        <Button Content="Vymazať vybraný bod" Click="Delete_Click" />
+                        <TextBox x:Name="DeleteIdBox" />
+                        <Button Content="Vymazať bod podľa ID" Click="Delete_Click" />
                     </StackPanel>
                 </TabItem>
             </TabControl>

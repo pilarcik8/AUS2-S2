@@ -8,7 +8,6 @@ namespace PoiManager.Model
 {
     // Vygenerovane / upravene pomocou AI - Kapitola 9
     // Wrapper - umoznuje ulozit PointOfInterest do DynamicHashFile s klucom (long Lat, long Lon)
-    // Blok obsahuje max 2 zaznamy (blockFactor=2) podla zadania
     public class PoiRecordByCoords : IRecord<(long Lat, long Lon)>
     {
         // Rovnake konstanty ako PoiRecordById - rovnaka binarna velkost zaznamu
@@ -148,8 +147,11 @@ namespace PoiManager.Model
             return raw.TrimEnd();
         }
 
+        // Vygenerovane / upravene pomocou AI - Kapitola 9
         public override string ToString()
-            => $"[POI id={Id}] '{Name}' ({Latitude / 100000d:0.#####},{Longitude / 100000d:0.#####})";
+            => $"[Súradnicový index: prvé ID={Id}, druhé ID={(SecondId >= 0 ? SecondId : "žiadne")}] " +
+               $"({Latitude / 100000d:0.#####},{Longitude / 100000d:0.#####}) " +
+               $"'{Name}'";
     }
 
     // Vygenerovane / upravene pomocou AI - Kapitola 9
