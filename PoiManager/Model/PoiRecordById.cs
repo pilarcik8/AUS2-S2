@@ -170,8 +170,13 @@ namespace PoiManager.Model
             return raw.TrimEnd();
         }
 
+        // Vygenerovane / upravene pomocou AI - Kapitola 9
         public override string ToString()
-            => $"[POI id={Id}] '{Name}' ({Latitude / 100000d:0.#####},{Longitude / 100000d:0.#####})";
+            => string.Join(";", Id.ToString(System.Globalization.CultureInfo.InvariantCulture), Name,
+                Description, (Latitude / 100000d).ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture),
+                (Longitude / 100000d).ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture),
+                Address ?? string.Empty, CreatedAt.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+                UpdatedAt.ToString("o", System.Globalization.CultureInfo.InvariantCulture));
     }
 
     // Vygenerovane / upravene pomocou AI - Kapitola 9

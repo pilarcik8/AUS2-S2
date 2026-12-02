@@ -14,7 +14,7 @@ namespace PoiManager.Model
         private readonly DynamicHashFile<(long, long), PoiRecordByCoords>? _hashByCoords;
 
         private long _nextId = 0;
-        private const string CsvHeader = "id;name;description;lat;lon;created_at;updated_at";
+        private const string CsvHeader = "id;name;description;lat;lon;address;created_at;updated_at";
 
         
         // Vygenerovane / upravene pomocou AI - Kapitola 9, 16, 55
@@ -53,14 +53,9 @@ namespace PoiManager.Model
             PoiRecordByCoords? indexRecord = _hashByCoords!.Find((lat, lon));
             if (indexRecord == null) return new List<PointOfInterest>();
 
-            var result = new List<PointOfInterest>(2);
-            var first = _hashById!.Find(indexRecord.Id);
-            if (first != null) result.Add(first.ToPointOfInterest());
-            if (indexRecord.SecondId >= 0)
-            {
-                var second = _hashById.Find(indexRecord.SecondId);
-                if (second != null) result.Add(second.ToPointOfInterest());
-            }
+            var result = new List<PointOfInterest>(2) { indexRecord.ToFirstPointOfInterest() };
+            if (indexRecord.HasSecondPoi)
+                result.Add(indexRecord.ToSecondPointOfInterest());
             return result;
         }
 
@@ -89,7 +84,7 @@ namespace PoiManager.Model
         {         
             // Zadanie povoľuje najviac dva POI na jednej pozícii.
             var existing = FindByCoordsDirect(poi.Latitude, poi.Longitude);
-            if (existing.Count > 0 && existing[0].SecondId >= 0)
+            if (existing.Count > 0 && existing[0].HasSecondPoi)
             {
                 throw new InvalidOperationException(
                     $"Na pozicii ({FormatCoordinate(poi.Latitude)}, {FormatCoordinate(poi.Longitude)}) su uz 2 body POI. " +
@@ -107,7 +102,7 @@ namespace PoiManager.Model
             else
             {
                 _hashByCoords!.Delete((poi.Latitude, poi.Longitude));
-                existing[0].SecondId = poi.Id;
+                existing[0].SetSecond(poi);
                 _hashByCoords.Write(existing[0]);
             }
         }
@@ -139,6 +134,23 @@ namespace PoiManager.Model
 
             _hashById!.Update(recById);
 
+            PoiRecordByCoords? coordinateRecord = _hashByCoords!.Find((recById.Latitude, recById.Longitude));
+            if (coordinateRecord == null)
+                throw new InvalidOperationException($"Súradnicový záznam pre POI s ID {id} neexistuje.");
+            if (coordinateRecord.Id == id)
+            {
+                coordinateRecord.SetFirst(recById.ToPointOfInterest());
+            }
+            else if (coordinateRecord.HasSecondPoi && coordinateRecord.SecondId == id)
+            {
+                coordinateRecord.SetSecond(recById.ToPointOfInterest());
+            }
+            else
+            {
+                throw new InvalidOperationException($"Súradnicový záznam neobsahuje POI s ID {id}.");
+            }
+            _hashByCoords.Update(coordinateRecord);
+
             return recById.ToPointOfInterest();
         }
 
@@ -162,7 +174,7 @@ namespace PoiManager.Model
             }
 
             bool isFirst = coordinateRecord.Id == id;
-            bool isSecond = coordinateRecord.SecondId == id;
+            bool isSecond = coordinateRecord.HasSecondPoi && coordinateRecord.SecondId == id;
 
             if (!isFirst && !isSecond)
             {
@@ -175,11 +187,12 @@ namespace PoiManager.Model
             // Najprv odstránime záznam z hash súboru podľa ID.
             _hashById.Delete(id);
 
-            if (isFirst && coordinateRecord.SecondId >= 0)
+            if (isFirst && coordinateRecord.HasSecondPoi)
             {
                 // Druhý POI sa stane prvým.
-                coordinateRecord.Id = coordinateRecord.SecondId;
-                coordinateRecord.SecondId = -1;
+                PointOfInterest secondPoi = coordinateRecord.ToSecondPointOfInterest();
+                coordinateRecord.SetFirst(secondPoi);
+                coordinateRecord.ClearSecond();
 
                 _hashByCoords.Delete(coordinateRecord.Key);
                 _hashByCoords.Write(coordinateRecord);
@@ -187,7 +200,7 @@ namespace PoiManager.Model
             else if (isSecond)
             {
                 // Na pozícii zostáva iba prvý POI.
-                coordinateRecord.SecondId = -1;
+                coordinateRecord.ClearSecond();
 
                 _hashByCoords.Delete(coordinateRecord.Key);
                 _hashByCoords.Write(coordinateRecord);
@@ -208,35 +221,26 @@ namespace PoiManager.Model
             sb.AppendLine(_hashById!.ShowAllInfo());
             sb.AppendLine("=== HASH SUBOR PODLA SURADNIC ===");
             sb.AppendLine(_hashByCoords!.ShowAllInfo());
-
+            /*
             sb.AppendLine("=== KOMPLETNE POI PODLA SURADNIC ===");
             foreach (PoiRecordByCoords coordinateRecord in _hashByCoords.GetAllRecords())
             {
                 sb.AppendLine($"Súradnice: {FormatCoordinate(coordinateRecord.Latitude)}, " +
                               $"{FormatCoordinate(coordinateRecord.Longitude)}");
 
-                PoiRecordById? first = _hashById.Find(coordinateRecord.Id);
-                if (first != null)
+                sb.AppendLine("  Prvý POI:");
+                sb.AppendLine(FormatPoiRecord(coordinateRecord.ToFirstPointOfInterest()));
+                if (coordinateRecord.HasSecondPoi)
                 {
-                    sb.AppendLine("  Prvý POI:");
-                    sb.AppendLine(FormatPoiRecord(first));
+                    sb.AppendLine("  Druhý POI:");
+                    sb.AppendLine(FormatPoiRecord(coordinateRecord.ToSecondPointOfInterest()));
                 }
-
-                if (coordinateRecord.SecondId >= 0)
-                {
-                    PoiRecordById? second = _hashById.Find(coordinateRecord.SecondId);
-                    if (second != null)
-                    {
-                        sb.AppendLine("  Druhý POI:");
-                        sb.AppendLine(FormatPoiRecord(second));
-                    }
-                }
-            }
+            }*/
 
             return sb.ToString();
         }
 
-        private static string FormatPoiRecord(PoiRecordById record)
+        private static string FormatPoiRecord(PointOfInterest record)
         {
             return
                 $"    ID: {record.Id}\n" +
@@ -246,7 +250,7 @@ namespace PoiManager.Model
                 $"    Zemepisná dĺžka: {FormatCoordinate(record.Longitude)}\n" +
                 $"    Adresa: {record.Address ?? "žiadna"}\n" +
                 $"    Vytvorené: {record.CreatedAt:O}\n" +
-                $"    Upravené: {record.UpdatedAt:O}";
+                $"    Upravené: {record.LastUpdatedAt:O}";
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9, 16, 66
@@ -265,6 +269,7 @@ namespace PoiManager.Model
                     EscapeCsv(poi.Description),
                     FormatCoordinate(poi.Latitude),
                     FormatCoordinate(poi.Longitude),
+                    EscapeCsv(poi.Address ?? string.Empty),
                     poi.CreatedAt.ToString("o", CultureInfo.InvariantCulture),
                     poi.LastUpdatedAt.ToString("o", CultureInfo.InvariantCulture)));
             }
@@ -286,8 +291,12 @@ namespace PoiManager.Model
                 if (lineNumber == 1 && fields[0].Trim().Equals("id", StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                if (fields.Count != 7)
-                    throw new FormatException($"Riadok {lineNumber}: ocakavanych 7 stlpcov, najdenych {fields.Count}.");
+                if (fields.Count != 7 && fields.Count != 8)
+                    throw new FormatException($"Riadok {lineNumber}: ocakavanych 7 alebo 8 stlpcov, najdenych {fields.Count}.");
+
+                bool hasAddressColumn = fields.Count == 8;
+                int createdAtIndex = hasAddressColumn ? 6 : 5;
+                int updatedAtIndex = hasAddressColumn ? 7 : 6;
 
                 long id = long.Parse(fields[0], CultureInfo.InvariantCulture);
 
@@ -297,9 +306,9 @@ namespace PoiManager.Model
                     longitude:     ParseCoordinate(fields[4]),
                     name:          fields[1],
                     description:   fields[2],
-                    address:       null,
-                    createdAt:     DateTime.Parse(fields[5], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
-                    lastUpdatedAt: DateTime.Parse(fields[6], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
+                    address:       hasAddressColumn && fields[5].Length > 0 ? fields[5] : null,
+                    createdAt:     DateTime.Parse(fields[createdAtIndex], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                    lastUpdatedAt: DateTime.Parse(fields[updatedAtIndex], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind));
 
                 WritePOI(poi);
 
