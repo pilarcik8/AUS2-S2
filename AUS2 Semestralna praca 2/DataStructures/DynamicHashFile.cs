@@ -594,8 +594,6 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         using (FileStream metadataStream = new FileStream(_metadataPath, FileMode.Create, FileAccess.Write, FileShare.None))
         using (BinaryWriter writer = new BinaryWriter(metadataStream))
         {
-            writer.Write(0x504F494D);
-            writer.Write(1);
             writer.Write(_blockFactor);
             writer.Write(_blockCount);
             writer.Write(_freeBlocks.Count);
@@ -623,7 +621,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         _fileStream.Flush();
     }
 
-    // Vygenerované / upravené pomocou AI - Kapitola 28
+    // Vygenerované / upravené pomocou AI - Kapitola 28, 30
     private void LoadStateFromDisk()
     {
         if (_fileStream.Length == 0 || _fileStream.Length % _blockSize != 0)
@@ -632,9 +630,8 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         using FileStream metadataStream = new FileStream(_metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         using BinaryReader reader = new BinaryReader(metadataStream);
 
-        if (reader.ReadInt32() != 0x504F494D || reader.ReadInt32() != 1)
-            throw new InvalidDataException($"Metadata súbor '{_metadataPath}' má neplatný formát.");
-        if (reader.ReadInt32() != _blockFactor)
+        int storedBlockFactor = reader.ReadInt32();
+        if (storedBlockFactor != _blockFactor)
             throw new InvalidDataException($"Block factor hash súboru '{_filePath}' sa nezhoduje.");
 
         _blockCount = reader.ReadInt64();

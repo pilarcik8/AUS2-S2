@@ -15,6 +15,8 @@ public class DynamicHashFileTester
     private int _blockFactor;
     private string? _outputFileName;
 
+    private bool _outputSequenceSnapshot;
+
     // Vygenerované / upravené pomocou AI - Kapitola 5
     public void TestDynamicHashFile(
         int operationsCount,
@@ -24,7 +26,8 @@ public class DynamicHashFileTester
         int findProbability,  
         int blockFactor = 5,
         int checkInterval = 50,
-        string outputFileName = "test.bin")
+        string outputFileName = "test.bin",
+        bool outputSequenceSnapshot = false)
     {
         _operationsCount = operationsCount;
         _writeProbability = writeProbability;
@@ -34,6 +37,7 @@ public class DynamicHashFileTester
         _blockFactor = blockFactor;
         _checkInterval = checkInterval;
         _outputFileName = outputFileName;
+        _outputSequenceSnapshot = outputSequenceSnapshot;
 
         if (_writeProbability + _deleteProbability + _findProbability != 100)
         {
@@ -43,7 +47,7 @@ public class DynamicHashFileTester
         RunDynamicHashFileTest();
     }
 
-    // Vygenerované / upravené pomocou AI - Kapitola 5, 7
+    // Vygenerované / upravené pomocou AI - Kapitola 5, 7, 31
     private void RunDynamicHashFileTest()
     {
         var random = new Random(_seed);
@@ -52,11 +56,25 @@ public class DynamicHashFileTester
         int nextId = 1;
 
         string outputDir = Path.Combine(Environment.CurrentDirectory, "../../..", "output");
+        string snapshotsDir = Path.Combine(outputDir, "snapshots");
         string binFullPath = Path.Combine(outputDir, Path.GetFileNameWithoutExtension(_outputFileName) + ".bin");
 
         if (!Directory.Exists(outputDir))
         {
             Directory.CreateDirectory(outputDir);
+        }
+
+        if (_outputSequenceSnapshot)
+        {
+            if (!Directory.Exists(snapshotsDir))
+            {
+                Directory.CreateDirectory(snapshotsDir);
+            }
+            else
+            {
+                foreach (string snapshotPath in Directory.GetFiles(snapshotsDir))
+                    File.Delete(snapshotPath);
+            }
         }
 
         if (File.Exists(binFullPath))
@@ -84,11 +102,11 @@ public class DynamicHashFileTester
 
                 // Ak je referenceList prazdny, vzdy Write
                 bool forceWrite = referenceList.Count == 0;
-                bool doWrite  = forceWrite || roll < _writeProbability;
-                bool doDelete = !doWrite && roll < _writeProbability + _deleteProbability;
+                bool doWriter  = forceWrite || roll < _writeProbability;
+                bool doDelete = !doWriter && roll < _writeProbability + _deleteProbability;
 
                 // 1. Operacia Write
-                if (doWrite)
+                if (doWriter)
                 {                    
                     int id = nextId++;
                     string name = $"Person_{id}_{random.Next(1000, 9999)}";
@@ -201,6 +219,11 @@ public class DynamicHashFileTester
                     }
 
                     Console.WriteLine($"[Op {operationNumber,5}/{_operationsCount}] Kontrola integrity OK (v subore: {referenceList.Count,4} | W:{writeCount,4} D:{deleteCount,4} F+:{findFoundCount,4} F-:{findNotFoundCount,4} D-:{deleteNotFoundCount,3})");
+
+                    if (_outputSequenceSnapshot)
+                    {
+                        WriteSequenceSnapshot(hashFile, snapshotsDir, operationNumber);
+                    }
                 }
             }
 
@@ -222,5 +245,20 @@ public class DynamicHashFileTester
             File.WriteAllText(resultTextFile, showAllOutput, System.Text.Encoding.UTF8);
             Console.WriteLine($"Vystup ShowAllInfo bol uspesne ulozeny do suboru: {resultTextFile}");
         }
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 31
+    private static void WriteSequenceSnapshot(
+        DynamicHashFile<int, PersonRecord> hashFile,
+        string snapshotsDir,
+        int operationNumber)
+    {
+        if (!Directory.Exists(snapshotsDir))
+            Directory.CreateDirectory(snapshotsDir);
+
+        string snapshotPath = Path.Combine(
+            snapshotsDir,
+            $"snapshot_{operationNumber:D8}.txt");
+        File.WriteAllText(snapshotPath, hashFile.ShowAllInfo(), System.Text.Encoding.UTF8);
     }
 }
