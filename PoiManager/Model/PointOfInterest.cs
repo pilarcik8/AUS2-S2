@@ -8,15 +8,18 @@ namespace PoiManager.Model
     public class PointOfInterest
     {
         public long Id { get; }
-        public double Latitude { get; private set; }
-        public double Longitude { get; private set; }
+        public long Latitude { get; private set; }
+        public long Longitude { get; private set; }
+        public string LatitudeText => (Latitude / 100000d).ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
+        public string LongitudeText => (Longitude / 100000d).ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
         public String Name { get; private set; }
         public String Description { get; private set; }
         public String? Address { get; private set; }
         public DateTime CreatedAt { get; }
         public DateTime LastUpdatedAt { get; private set; }
 
-        public PointOfInterest(long id, double latitude, double longitude, String name, String description, String? address)
+        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        public PointOfInterest(long id, long latitude, long longitude, String name, String description, String? address)
         {
             Id = id;
             Latitude = latitude;
@@ -28,8 +31,8 @@ namespace PoiManager.Model
             LastUpdatedAt = DateTime.Now;
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 66 (import z CSV so zachovanim casov)
-        public PointOfInterest(long id, double latitude, double longitude, String name, String description, String? address,
+        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        public PointOfInterest(long id, long latitude, long longitude, String name, String description, String? address,
                                DateTime createdAt, DateTime lastUpdatedAt)
             : this(id, latitude, longitude, name, description, address)
         {
@@ -37,8 +40,8 @@ namespace PoiManager.Model
             LastUpdatedAt = lastUpdatedAt;
         }
 
-        // Keďže adresa môže byť prázdna, pri aktualizácii potrebujem všetky hodnoty
-        public void UpdateValues(double latitude, double longitude, String name, String description, String? address)
+        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        public void UpdateValues(long latitude, long longitude, String name, String description, String? address)
         {
             Latitude = latitude;
             Longitude = longitude;

@@ -1,4 +1,4 @@
-namespace Data.DataStructures;
+namespace AUS2_Semestralna_praca_2.DataStructures;
 
 // Vygenerované / upravené pomocou AI - Kapitola 1
 public class TrieNode

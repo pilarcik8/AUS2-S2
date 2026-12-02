@@ -19,15 +19,16 @@ namespace PoiManager.Controller
         private readonly PoiModel _model;
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // blockFactor - zadava pouzivatel pred inicializaciou
-        // dataDirectory - adresar pre binarne subory
+
         public PoiController(int blockFactor, string dataDirectory)
         {
             _model = new PoiModel(blockFactor, dataDirectory);
         }
+
+        // Vygenerovane / upravene pomocou AI - Kapitola 16
         public List<PointOfInterest> FindAtPosition(string lat1, string lon1, string lat2, string lon2)
         {
-            double lat = ParseLatitude(lat1), lon = ParseLongitude(lon1);
+            long lat = ParseLatitude(lat1), lon = ParseLongitude(lon1);
             return _model.FindByCoords(lat, lon);
         }
 
@@ -42,22 +43,22 @@ namespace PoiManager.Controller
         }
 
         // 1. Vyhladanie POI podla suradnic
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
         public List<PointOfInterest> FindByCoords(string latText, string lonText)
         {
-            double lat = ParseLatitude(latText);
-            double lon = ParseLongitude(lonText);
+            long lat = ParseLatitude(latText);
+            long lon = ParseLongitude(lonText);
             return _model.FindByCoords(lat, lon);
         }
 
         // 2. Vytvorenie noveho POI
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
         public void Create(string name, string description, string latText, string lonText, string address)
         {
             ValidateName(name);
             ValidateDescription(description);
-            double lat = ParseLatitude(latText);
-            double lon = ParseLongitude(lonText);
+            long lat = ParseLatitude(latText);
+            long lon = ParseLongitude(lonText);
             _model.CreatePOI(name.Trim(), lat, lon, description.Trim(), NullIfEmpty(address));
         }
 
@@ -105,7 +106,7 @@ namespace PoiManager.Controller
             _model.ExportPointsOfInterest(path);
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
         // Generator testovacich dat - vytvori CSV subor s nahodnymi POI
         public static void GenerateTestData(
             string path,
@@ -137,8 +138,8 @@ namespace PoiManager.Controller
                     id.ToString(CultureInfo.InvariantCulture),
                     EscapeCsv(name),
                     EscapeCsv(desc),
-                    faker.Random.Double(minLat, maxLat).ToString("R", CultureInfo.InvariantCulture),
-                    faker.Random.Double(minLon, maxLon).ToString("R", CultureInfo.InvariantCulture),
+                    FormatCoordinate(faker.Random.Double(minLat, maxLat)),
+                    FormatCoordinate(faker.Random.Double(minLon, maxLon)),
                     createdAt.ToString("o", CultureInfo.InvariantCulture),
                     updatedAt.ToString("o", CultureInfo.InvariantCulture)));
             }
@@ -170,22 +171,31 @@ namespace PoiManager.Controller
 
         private static string? NullIfEmpty(string text)
             => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-
-        private static double ParseLatitude(string text)
+        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        private static long ParseLatitude(string text)
         {
             double v = ParseDouble(text, "Zemepisna sirka");
             if (v < -90 || v > 90)
                 throw new FormatException("Zemepisna sirka musi byt v rozsahu -90 az 90.");
-            return v;
+            return ScaleCoordinate(v);
         }
 
-        private static double ParseLongitude(string text)
+
+        private static long ParseLongitude(string text)
         {
             double v = ParseDouble(text, "Zemepisna dlzka");
             if (v < -180 || v > 180)
                 throw new FormatException("Zemepisna dlzka musi byt v rozsahu -180 az 180.");
-            return v;
+            return ScaleCoordinate(v);
         }
+
+        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        private static long ScaleCoordinate(double value)
+            => checked((long)Math.Round(value * 100000d, 0, MidpointRounding.AwayFromZero));
+
+        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        private static string FormatCoordinate(double value)
+            => value.ToString("0.#####", CultureInfo.InvariantCulture);
 
         private static long ParseLong(string text, string fieldName)
         {
@@ -210,9 +220,16 @@ namespace PoiManager.Controller
             return $"\"{value.Replace("\"", "\"\"")}\"";
         }
 
+        // Vygenerovane / upravene pomocou AI - Kapitola 28
+        public void SaveDatabase()
+        {
+            _model.SaveDatabase();
+        }
+
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 28
         public void Dispose()
         {
-            _model?.Dispose();
+            _model.Dispose();
         }
     }
 }

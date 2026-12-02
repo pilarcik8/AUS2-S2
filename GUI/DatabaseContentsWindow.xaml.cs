@@ -14,8 +14,6 @@ namespace GUI
             LoadContents();
         }
 
-        private void Refresh_Click(object sender, RoutedEventArgs e) => LoadContents();
-
         private void LoadContents()
         {
             ContentsText.Text = _controller.GetShowAllInfo();

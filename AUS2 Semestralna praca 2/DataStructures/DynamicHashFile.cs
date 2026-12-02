@@ -1,3 +1,4 @@
+using AUS2_Semestralna_praca_2.DataStructures;
 using System.Collections;
 
 namespace Data.DataStructures.DymHashFile;
@@ -8,6 +9,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     where TRecord : IRecord<TKey>, new()
 {
     private readonly string _filePath;
+    private readonly string _metadataPath;
     private readonly int _blockFactor;
     private readonly IKeyToBitArray<TKey> _keyConverter;
     private readonly int _recordSize;
@@ -18,10 +20,11 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     private long _blockCount = 0;
     private readonly LinkedList<long> _freeBlocks = new LinkedList<long>();
 
-    // Vygenerované / upravené pomocou AI - Kapitola 1
+    // Vygenerované / upravené pomocou AI - Kapitola 1, 28
     public DynamicHashFile(string filePath, int blockFactor, IKeyToBitArray<TKey> keyConverter)
     {
         _filePath = filePath;
+        _metadataPath = filePath + ".meta";
         _blockFactor = blockFactor;
         _keyConverter = keyConverter;
 
@@ -35,15 +38,23 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
             Directory.CreateDirectory(directoryPath);
         }
 
+        bool existingFile = File.Exists(_filePath) && new FileInfo(_filePath).Length > 0;
         _fileStream = new FileStream(_filePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
-        _trieRoot = new TrieNode();
-        _trieRoot.BlockAddress = 0;
-        _blockCount = 1;
+        if (existingFile)
+        {
+            if (!File.Exists(_metadataPath))
+                throw new InvalidDataException($"Chýba metadata súbor pre hash súbor '{_filePath}'.");
 
-        // Inicializujeme prvý prázdny blok v súbore
-        Block<TKey, TRecord> initialBlock = new Block<TKey, TRecord>(_blockFactor);
-        WriteBlockToFile(0, initialBlock);
+            LoadStateFromDisk();
+        }
+        else
+        {
+            _trieRoot = new TrieNode { BlockAddress = 0 };
+            _blockCount = 1;
+            _fileStream.SetLength(_blockSize);
+            WriteBlockToFile(0, new Block<TKey, TRecord>(_blockFactor));
+        }
     }
 
     // Vygenerované / upravené pomocou AI - Kapitola 1, 4
@@ -533,9 +544,161 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         }
     }
 
-    // Vygenerované / upravené pomocou AI - Kapitola 1
+    // Vygenerované / upravené pomocou AI - Kapitola 1, 28
     public void Dispose()
     {
-        _fileStream?.Dispose();
+        SaveStateToDisk();
+        _fileStream.Dispose();
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 20
+    public void Update(TRecord record)
+    {
+        BitArray bits = _keyConverter.ToBitArray(record.Key);
+        TrieNode current = _trieRoot;
+        int depth = 0;
+
+        while (!current.IsLeaf)
+        {
+            if (depth >= bits.Length)
+                break;
+
+            bool bit = bits[depth++];
+            TrieNode? next = bit ? current.Right : current.Left;
+            if (next == null)
+                throw new InvalidOperationException($"Zaznam s klucom '{record.Key}' neexistuje.");
+
+            current = next;
+        }
+
+        if (current.BlockAddress < 0)
+            throw new InvalidOperationException($"Zaznam s klucom '{record.Key}' neexistuje.");
+
+        Block<TKey, TRecord> block = ReadBlockFromFile(current.BlockAddress);
+        for (int i = 0; i < block.ValidCount; i++)
+        {
+            if (EqualityComparer<TKey>.Default.Equals(block.Records[i].Key, record.Key))
+            {
+                block.Records[i] = record;
+                WriteBlockToFile(current.BlockAddress, block);
+                return;
+            }
+        }
+
+        throw new InvalidOperationException($"Zaznam s klucom '{record.Key}' neexistuje.");
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 28
+    public void SaveStateToDisk()
+    {
+        using (FileStream metadataStream = new FileStream(_metadataPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (BinaryWriter writer = new BinaryWriter(metadataStream))
+        {
+            writer.Write(0x504F494D);
+            writer.Write(1);
+            writer.Write(_blockFactor);
+            writer.Write(_blockCount);
+            writer.Write(_freeBlocks.Count);
+            foreach (long address in _freeBlocks)
+                writer.Write(address);
+
+            LinkedList<TrieNode> pending = new LinkedList<TrieNode>();
+            pending.AddLast(_trieRoot);
+            while (pending.Count > 0)
+            {
+                TrieNode node = pending.Last!.Value;
+                pending.RemoveLast();
+
+                writer.Write(node.BlockAddress);
+                writer.Write(node.Left != null);
+                writer.Write(node.Right != null);
+
+                if (node.Right != null)
+                    pending.AddLast(node.Right);
+                if (node.Left != null)
+                    pending.AddLast(node.Left);
+            }
+        }
+
+        _fileStream.Flush();
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 28
+    private void LoadStateFromDisk()
+    {
+        if (_fileStream.Length == 0 || _fileStream.Length % _blockSize != 0)
+            throw new InvalidDataException($"Hash súbor '{_filePath}' má neplatnú veľkosť.");
+
+        using FileStream metadataStream = new FileStream(_metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using BinaryReader reader = new BinaryReader(metadataStream);
+
+        if (reader.ReadInt32() != 0x504F494D || reader.ReadInt32() != 1)
+            throw new InvalidDataException($"Metadata súbor '{_metadataPath}' má neplatný formát.");
+        if (reader.ReadInt32() != _blockFactor)
+            throw new InvalidDataException($"Block factor hash súboru '{_filePath}' sa nezhoduje.");
+
+        _blockCount = reader.ReadInt64();
+        if (_blockCount < 1 || _blockCount * _blockSize != _fileStream.Length)
+            throw new InvalidDataException($"Metadata hash súboru '{_filePath}' obsahujú neplatný počet blokov.");
+
+        _freeBlocks.Clear();
+        int freeBlockCount = reader.ReadInt32();
+        for (int i = 0; i < freeBlockCount; i++)
+        {
+            long address = reader.ReadInt64();
+            if (address < 0 || address >= _blockCount || _freeBlocks.Contains(address))
+                throw new InvalidDataException($"Metadata hash súboru '{_filePath}' obsahujú neplatný free-list.");
+            _freeBlocks.AddLast(address);
+        }
+
+        _trieRoot = ReadTrieNode(reader);
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 28
+    private TrieNode ReadTrieNode(BinaryReader reader)
+    {
+        (TrieNode Node, bool HasLeft, bool HasRight) rootData = ReadSerializedTrieNode(reader);
+        TrieNode root = rootData.Node;
+        LinkedList<(TrieNode Node, bool HasLeft, bool HasRight, bool LeftAssigned, bool RightAssigned)> pending =
+            new LinkedList<(TrieNode, bool, bool, bool, bool)>();
+        if (rootData.HasLeft || rootData.HasRight)
+            pending.AddLast((root, rootData.HasLeft, rootData.HasRight, false, false));
+
+        while (pending.Count > 0)
+        {
+            LinkedListNode<(TrieNode Node, bool HasLeft, bool HasRight, bool LeftAssigned, bool RightAssigned)> frame = pending.Last!;
+            (TrieNode Node, bool HasLeft, bool HasRight) childData = ReadSerializedTrieNode(reader);
+            TrieNode child = childData.Node;
+
+            if (frame.Value.HasLeft && !frame.Value.LeftAssigned)
+            {
+                frame.Value.Node.Left = child;
+                frame.Value = (frame.Value.Node, frame.Value.HasLeft, frame.Value.HasRight, true, frame.Value.RightAssigned);
+            }
+            else if (frame.Value.HasRight && !frame.Value.RightAssigned)
+            {
+                frame.Value.Node.Right = child;
+                pending.RemoveLast();
+            }
+            else
+            {
+                throw new InvalidDataException("Trie metadata obsahujú viac potomkov, ako uvádza hlavička uzla.");
+            }
+
+            if (childData.HasLeft || childData.HasRight)
+                pending.AddLast((child, childData.HasLeft, childData.HasRight, false, false));
+        }
+
+        return root;
+    }
+
+    // Vygenerované / upravené pomocou AI - Kapitola 28
+    private static (TrieNode Node, bool HasLeft, bool HasRight) ReadSerializedTrieNode(BinaryReader reader)
+    {
+        long address = reader.ReadInt64();
+        bool hasLeft = reader.ReadBoolean();
+        bool hasRight = reader.ReadBoolean();
+        TrieNode node = new TrieNode { BlockAddress = hasLeft || hasRight ? -1 : address };
+        return (node, hasLeft, hasRight);
     }
 }

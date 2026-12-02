@@ -17,8 +17,8 @@ namespace PoiManager.Model
 
         // Pocet bajtov na disk:
         // long Id         = 8
-        // double Lat      = 8
-        // double Lon      = 8
+        // long Lat * 100000 = 8
+        // long Lon * 100000 = 8
         // Name            = MaxNameChars * 2         (UTF-16)
         // Description     = MaxDescriptionChars * 2  (UTF-16)
         // Address         = MaxAddressChars * 2      (UTF-16)
@@ -29,8 +29,8 @@ namespace PoiManager.Model
         // Total = 8+8+8 + 20+24+100 + 8+8+1 = 185 bajtov
 
         public long     Id          { get; set; }
-        public double   Latitude    { get; set; }
-        public double   Longitude   { get; set; }
+        public long     Latitude    { get; set; }
+        public long     Longitude   { get; set; }
         public string   Name        { get; set; } = string.Empty;
         public string   Description { get; set; } = string.Empty;
         public string?  Address     { get; set; }
@@ -74,8 +74,8 @@ namespace PoiManager.Model
         public int GetByteSize()
         {
             return sizeof(long)   // Id
-                 + sizeof(double) // Latitude
-                 + sizeof(double) // Longitude
+                 + sizeof(long)   // Latitude * 100000
+                 + sizeof(long)   // Longitude * 100000
                  + MaxNameChars        * sizeof(char) // Name UTF-16
                  + MaxDescriptionChars * sizeof(char) // Description UTF-16
                  + MaxAddressChars     * sizeof(char) // Address UTF-16
@@ -95,12 +95,12 @@ namespace PoiManager.Model
             offset += sizeof(long);
 
             // Latitude
-            Array.Copy(BitConverter.GetBytes(Latitude), 0, buf, offset, sizeof(double));
-            offset += sizeof(double);
+            Array.Copy(BitConverter.GetBytes(Latitude), 0, buf, offset, sizeof(long));
+            offset += sizeof(long);
 
             // Longitude
-            Array.Copy(BitConverter.GetBytes(Longitude), 0, buf, offset, sizeof(double));
-            offset += sizeof(double);
+            Array.Copy(BitConverter.GetBytes(Longitude), 0, buf, offset, sizeof(long));
+            offset += sizeof(long);
 
             // Name (pevna dlzka)
             WriteFixedString(buf, ref offset, Name, MaxNameChars);
@@ -131,8 +131,8 @@ namespace PoiManager.Model
             int offset = 0;
 
             Id      = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
-            Latitude  = BitConverter.ToDouble(bytes, offset); offset += sizeof(double);
-            Longitude = BitConverter.ToDouble(bytes, offset); offset += sizeof(double);
+            Latitude  = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
+            Longitude = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
 
             Name        = ReadFixedString(bytes, ref offset, MaxNameChars);
             Description = ReadFixedString(bytes, ref offset, MaxDescriptionChars);
@@ -167,7 +167,7 @@ namespace PoiManager.Model
         }
 
         public override string ToString()
-            => $"[POI id={Id}] '{Name}' ({Latitude:F5},{Longitude:F5})";
+            => $"[POI id={Id}] '{Name}' ({Latitude / 100000d:0.#####},{Longitude / 100000d:0.#####})";
     }
 
     // Vygenerovane / upravene pomocou AI - Kapitola 9

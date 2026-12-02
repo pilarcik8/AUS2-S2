@@ -6,7 +6,6 @@
     <DockPanel Margin="10">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <TextBlock x:Name="SummaryText" VerticalAlignment="Center" />
-            <Button Content="Obnoviť" Click="Refresh_Click" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="10,4" />
         </DockPanel>
         <TextBox x:Name="ContentsText" IsReadOnly="True" AcceptsReturn="True"
                  AcceptsTab="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto"

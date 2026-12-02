@@ -1,0 +1,20 @@
+<!-- Vygenerovane / upravene pomocou AI - Kapitola 28 -->
+<Window x:Class="GUI.BlockCountSelectionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="POI Manager - nastavenie databázy" SizeToContent="WidthAndHeight"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="16" Width="360">
+        <TextBlock Text="Zadajte block factor (ak vytvárate novú):" FontWeight="Bold"
+                   TextWrapping="Wrap" Margin="0,0,0,8" />
+        <TextBox x:Name="BlockFactorBox" Text="4" Margin="0,2,0,6" Padding="2" />
+        <TextBlock Text="Režim databázy" FontWeight="Bold" Margin="0,8,0,4" />
+        <RadioButton x:Name="NewDatabaseRadio" Content="Začať novú databázu" IsChecked="True" Margin="0,2" />
+        <RadioButton x:Name="LoadDatabaseRadio" Content="Načítať existujúcu databázu" Margin="0,2" />
+        <TextBlock x:Name="ValidationText" Foreground="Firebrick" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Pokračovať" IsDefault="True" Width="100" Padding="4" Click="Ok_Click" />
+        </StackPanel>
+    </StackPanel>
+</Window>

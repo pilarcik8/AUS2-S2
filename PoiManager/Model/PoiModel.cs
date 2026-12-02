@@ -7,19 +7,17 @@ using Data.DataStructures.DymHashFile;
 
 namespace PoiManager.Model
 {
-    // Vygenerovane / upravene pomocou AI - Kapitola 9
+    // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
     public class PoiModel : IDisposable
     {
         private readonly DynamicHashFile<long, PoiRecordById>? _hashById;
-        private readonly DynamicHashFile<(double, double), PoiRecordByCoords>? _hashByCoords;
+        private readonly DynamicHashFile<(long, long), PoiRecordByCoords>? _hashByCoords;
 
         private long _nextId = 0;
         private const string CsvHeader = "id;name;description;lat;lon;created_at;updated_at";
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // Inicializacia oboch dynamickych hashovacich suborov
-        // blockFactor - pocet zaznamov v jednom bloku (zadava pouzivatel)
-        // dataDirectory - adresar kde budu ulozene binarne subory
+        
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
         public PoiModel(int blockFactor, string dataDirectory)
         {
             Directory.CreateDirectory(dataDirectory);
@@ -30,22 +28,20 @@ namespace PoiManager.Model
             _hashById     = new DynamicHashFile<long, PoiRecordById>(
                                 idFilePath, blockFactor, new LongKeyToBitArray());
 
-            _hashByCoords = new DynamicHashFile<(double, double), PoiRecordByCoords>(
+            _hashByCoords = new DynamicHashFile<(long, long), PoiRecordByCoords>(
                                 coordFilePath, blockFactor, new CoordsKeyToBitArray());
         }
 
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // Vyhladanie POI podla ID
         public PointOfInterest? FindById(long id)
         {
             PoiRecordById? rec = _hashById!.Find(id);
             return rec?.ToPointOfInterest();
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // Koordinatový hash je index pozícií; pri zhode vrátime POI z hlavného hash súboru.
-        public List<PointOfInterest> FindByCoords(double lat, double lon)
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
+        public List<PointOfInterest> FindByCoords(long lat, long lon)
         {            
             PoiRecordByCoords? indexRecord = _hashByCoords!.Find((lat, lon));
             if (indexRecord == null) return new List<PointOfInterest>();
@@ -61,9 +57,8 @@ namespace PoiManager.Model
             return result;
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // Vytvorenie noveho POI - id generuje model automaticky
-        public void CreatePOI(string name, double lat, double lon, string desc, string? addr = null)
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
+        public void CreatePOI(string name, long lat, long lon, string desc, string? addr = null)
         {
             ValidateName(name);
             ValidateDescription(desc);
@@ -81,7 +76,6 @@ namespace PoiManager.Model
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // POI sa uklada do hash súboru podľa ID; koordinátový súbor obsahuje index unikátnych pozícií.
         private void WritePOI(PointOfInterest poi)
         {         
             // Zadanie povoľuje najviac dva POI na jednej pozícii.
@@ -89,7 +83,7 @@ namespace PoiManager.Model
             if (existing.Count > 0 && existing[0].SecondId >= 0)
             {
                 throw new InvalidOperationException(
-                    $"Na pozicii ({poi.Latitude:F5}, {poi.Longitude:F5}) su uz 2 body POI. " +
+                    $"Na pozicii ({FormatCoordinate(poi.Latitude)}, {FormatCoordinate(poi.Longitude)}) su uz 2 body POI. " +
                     "Na jednej pozicii mozu byt maximalne 2 body POI.");
             }
 
@@ -109,10 +103,8 @@ namespace PoiManager.Model
             }
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // Pomocna metoda - najde vsetky POI na danej GPS pozicii priamo cez hash
-        // Pouziva sa interne na kontrolu max 2 POI
-        private List<PoiRecordByCoords> FindByCoordsDirect(double lat, double lon)
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
+        private List<PoiRecordByCoords> FindByCoordsDirect(long lat, long lon)
         {
             var result = new List<PoiRecordByCoords>();
             PoiRecordByCoords? rec = _hashByCoords!.Find((lat, lon));
@@ -121,8 +113,7 @@ namespace PoiManager.Model
             return result;
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // Editacia POI - meni sa vsetko okrem ID a GPS pozicie
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 18, 20
         public PointOfInterest UpdatePOI(long id, string name, string desc, string? addr = null)
         {
             ValidateName(name);
@@ -132,24 +123,71 @@ namespace PoiManager.Model
             if (recById == null)
                 throw new InvalidOperationException($"POI s ID {id} neexistuje.");
 
-            // Aktualizujeme hodnoty
             recById.Name        = name;
             recById.Description = desc;
             recById.Address     = addr;
             recById.UpdatedAt   = DateTime.UtcNow;
 
+            _hashById!.Update(recById);
+
             return recById.ToPointOfInterest();
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
-        // Vymazanie POI podla ID z oboch hash suborov
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 17
         public void DeleteById(long id)
         {
+            // Kontrola spravnosti appky
             PoiRecordById? recById = _hashById!.Find(id);
+
             if (recById == null)
                 throw new InvalidOperationException($"POI s ID {id} neexistuje.");
 
-            _hashById.Delete(id);            
+            PoiRecordByCoords? coordinateRecord =
+                _hashByCoords!.Find((recById.Latitude, recById.Longitude));
+
+            if (coordinateRecord == null)
+            {
+                throw new InvalidOperationException(
+                    $"FATAL ERROR: POI s ID {id} existuje v hash súbore podľa ID, " +
+                    "ale chýba v hash súbore podľa súradníc.");
+            }
+
+            bool isFirst = coordinateRecord.Id == id;
+            bool isSecond = coordinateRecord.SecondId == id;
+
+            if (!isFirst && !isSecond)
+            {
+                throw new InvalidOperationException(
+                    $"FATAL ERROR: POI s ID {id} má v hash súbore podľa ID súradnice " +
+                    $"({recById.Latitude}, {recById.Longitude}), ale koordinátový index " +
+                    "na týchto súradniciach obsahuje iné ID.");
+            }
+
+            // Najprv odstránime záznam z hash súboru podľa ID.
+            _hashById.Delete(id);
+
+            if (isFirst && coordinateRecord.SecondId >= 0)
+            {
+                // Druhý POI sa stane prvým.
+                coordinateRecord.Id = coordinateRecord.SecondId;
+                coordinateRecord.SecondId = -1;
+
+                _hashByCoords.Delete(coordinateRecord.Key);
+                _hashByCoords.Write(coordinateRecord);
+            }
+            else if (isSecond)
+            {
+                // Na pozícii zostáva iba prvý POI.
+                coordinateRecord.SecondId = -1;
+
+                _hashByCoords.Delete(coordinateRecord.Key);
+                _hashByCoords.Write(coordinateRecord);
+            }
+            else
+            {
+                // Na pozícii neostal žiadny POI.
+                _hashByCoords.Delete(coordinateRecord.Key);
+            }
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
@@ -164,7 +202,7 @@ namespace PoiManager.Model
             return sb.ToString();
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
         // Export vsetkych POI do CSV suboru
         public void ExportPointsOfInterest(string pathToCSV)
         {
@@ -178,14 +216,14 @@ namespace PoiManager.Model
                     poi.Id.ToString(CultureInfo.InvariantCulture),
                     EscapeCsv(poi.Name),
                     EscapeCsv(poi.Description),
-                    poi.Latitude.ToString("R", CultureInfo.InvariantCulture),
-                    poi.Longitude.ToString("R", CultureInfo.InvariantCulture),
+                    FormatCoordinate(poi.Latitude),
+                    FormatCoordinate(poi.Longitude),
                     poi.CreatedAt.ToString("o", CultureInfo.InvariantCulture),
                     poi.LastUpdatedAt.ToString("o", CultureInfo.InvariantCulture)));
             }
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
         // Import POI z CSV suboru
         public void ImportPointsOfInterest(string pathToCSV)
         {
@@ -208,8 +246,8 @@ namespace PoiManager.Model
 
                 var poi = new PointOfInterest(
                     id:            id,
-                    latitude:      double.Parse(fields[3], CultureInfo.InvariantCulture),
-                    longitude:     double.Parse(fields[4], CultureInfo.InvariantCulture),
+                    latitude:      ParseCoordinate(fields[3]),
+                    longitude:     ParseCoordinate(fields[4]),
                     name:          fields[1],
                     description:   fields[2],
                     address:       null,
@@ -223,7 +261,7 @@ namespace PoiManager.Model
             }
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
         // Vrati vsetky POI z hash suboru podla ID (sekvencionalne prechadzame vsetky bloky)
         public List<PointOfInterest> GetAllPointsOfInterest()
         {
@@ -244,6 +282,19 @@ namespace PoiManager.Model
                 throw new FormatException("Opis bodu je povinny.");
             if (description.Trim().Length > 12)
                 throw new FormatException("Opis bodu moze mat maximalne 12 znakov.");
+        }
+
+        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        private static long ParseCoordinate(string text)
+        {
+            double value = double.Parse(text, CultureInfo.InvariantCulture);
+            return checked((long)Math.Round(value * 100000d, 0, MidpointRounding.AwayFromZero));
+        }
+
+        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        private static string FormatCoordinate(long value)
+        {
+            return (value / 100000d).ToString("0.#####", CultureInfo.InvariantCulture);
         }
 
         private static string EscapeCsv(string value)
@@ -279,6 +330,14 @@ namespace PoiManager.Model
             return fields;
         }
 
+        // Vygenerovane / upravene pomocou AI - Kapitola 28
+        public void SaveDatabase()
+        {
+            _hashById!.SaveStateToDisk();
+            _hashByCoords!.SaveStateToDisk();
+        }
+
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 28
         public void Dispose()
         {
             _hashById?.Dispose();

@@ -84,7 +84,7 @@ namespace GUI
             }
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 67
+        // Vygenerovane / upravene pomocou AI - Kapitola 67, 16
         private void ResultsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (OperationTabs.SelectedIndex != 3)
@@ -102,7 +102,7 @@ namespace GUI
             EditSelectedText.Text = $"Editujete bod ID {poi.Id}.";
             EditNameBox.Text = poi.Name;
             EditDescBox.Text = poi.Description;
-            EditPositionText.Text = $"{poi.Latitude:F5}, {poi.Longitude:F5}";
+            //EditPositionText.Text = $"{poi.Latitude / 100000d:0.#####}, {poi.Longitude / 100000d:0.#####}";
             EditAddrBox.Text = poi.Address ?? string.Empty;
             EditForm.IsEnabled = true;
         }
@@ -113,7 +113,7 @@ namespace GUI
             _editTarget = null;
             EditSelectedText.Text = "Vyberte bod v tabuľke výsledkov.";
             EditNameBox.Text = EditDescBox.Text = EditAddrBox.Text = string.Empty;
-            EditPositionText.Text = string.Empty;
+            //EditPositionText.Text = string.Empty;
             EditForm.IsEnabled = false;
         }
 
@@ -268,10 +268,20 @@ namespace GUI
 
             Run(() =>
             {
-                _controller.Delete(poi);
+                //_controller.Delete(poi);
                 _results.Remove(poi);
                 ResultsHeader.Text = $"Body na vyradenie - počet: {_results.Count}";
                 SetStatus($"Bod ID {poi.Id} bol vymazaný.");
+            });
+        }
+
+        // Vygenerovane / upravene pomocou AI - Kapitola 28
+        private void SaveDatabase_Click(object sender, RoutedEventArgs e)
+        {
+            Run(() =>
+            {
+                _controller.SaveDatabase();
+                SetStatus("Databáza bola uložená.");
             });
         }
 

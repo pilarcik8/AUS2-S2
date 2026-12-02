@@ -7,9 +7,9 @@ using Data.DataStructures.DymHashFile;
 namespace PoiManager.Model
 {
     // Vygenerovane / upravene pomocou AI - Kapitola 9
-    // Wrapper - umoznuje ulozit PointOfInterest do DynamicHashFile s klucom (double Lat, double Lon)
+    // Wrapper - umoznuje ulozit PointOfInterest do DynamicHashFile s klucom (long Lat, long Lon)
     // Blok obsahuje max 2 zaznamy (blockFactor=2) podla zadania
-    public class PoiRecordByCoords : IRecord<(double Lat, double Lon)>
+    public class PoiRecordByCoords : IRecord<(long Lat, long Lon)>
     {
         // Rovnake konstanty ako PoiRecordById - rovnaka binarna velkost zaznamu
         public const int MaxNameChars        = 10;
@@ -18,16 +18,16 @@ namespace PoiManager.Model
 
         public long     Id          { get; set; }
         public long     SecondId    { get; set; } = -1;
-        public double   Latitude    { get; set; }
-        public double   Longitude   { get; set; }
+        public long     Latitude    { get; set; }
+        public long     Longitude   { get; set; }
         public string   Name        { get; set; } = string.Empty;
         public string   Description { get; set; } = string.Empty;
         public string?  Address     { get; set; }
         public DateTime CreatedAt   { get; set; }
         public DateTime UpdatedAt   { get; set; }
 
-        // IRecord<(double,double)> - kluc su suradnice
-        public (double Lat, double Lon) Key => (Latitude, Longitude);
+        // IRecord<(long,long)> - kluc su suradnice
+        public (long Lat, long Lon) Key => (Latitude, Longitude);
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
         public PoiRecordByCoords() { }
@@ -64,8 +64,8 @@ namespace PoiManager.Model
         {
             return sizeof(long)   // Id
                  + sizeof(long)   // optional second POI ID
-                 + sizeof(double) // Latitude
-                 + sizeof(double) // Longitude
+                 + sizeof(long)   // Latitude * 100000
+                 + sizeof(long)   // Longitude * 100000
                  + MaxNameChars        * sizeof(char)
                  + MaxDescriptionChars * sizeof(char)
                  + MaxAddressChars     * sizeof(char)
@@ -85,11 +85,11 @@ namespace PoiManager.Model
             Array.Copy(BitConverter.GetBytes(SecondId), 0, buf, offset, sizeof(long));
             offset += sizeof(long);
 
-            Array.Copy(BitConverter.GetBytes(Latitude), 0, buf, offset, sizeof(double));
-            offset += sizeof(double);
+            Array.Copy(BitConverter.GetBytes(Latitude), 0, buf, offset, sizeof(long));
+            offset += sizeof(long);
 
-            Array.Copy(BitConverter.GetBytes(Longitude), 0, buf, offset, sizeof(double));
-            offset += sizeof(double);
+            Array.Copy(BitConverter.GetBytes(Longitude), 0, buf, offset, sizeof(long));
+            offset += sizeof(long);
 
             WriteFixedString(buf, ref offset, Name, MaxNameChars);
             WriteFixedString(buf, ref offset, Description, MaxDescriptionChars);
@@ -113,8 +113,8 @@ namespace PoiManager.Model
 
             Id        = BitConverter.ToInt64(bytes, offset);  offset += sizeof(long);
             SecondId  = BitConverter.ToInt64(bytes, offset);  offset += sizeof(long);
-            Latitude  = BitConverter.ToDouble(bytes, offset); offset += sizeof(double);
-            Longitude = BitConverter.ToDouble(bytes, offset); offset += sizeof(double);
+            Latitude  = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
+            Longitude = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
 
             Name        = ReadFixedString(bytes, ref offset, MaxNameChars);
             Description = ReadFixedString(bytes, ref offset, MaxDescriptionChars);
@@ -149,21 +149,21 @@ namespace PoiManager.Model
         }
 
         public override string ToString()
-            => $"[POI id={Id}] '{Name}' ({Latitude:F5},{Longitude:F5})";
+            => $"[POI id={Id}] '{Name}' ({Latitude / 100000d:0.#####},{Longitude / 100000d:0.#####})";
     }
 
     // Vygenerovane / upravene pomocou AI - Kapitola 9
-    // Konvertor suradnicoveho kluca (double Lat, double Lon) na BitArray
+    // Konvertor suradnicoveho kluca (long Lat, long Lon) na BitArray
     // Prekladame bity lat a lon pre rovnomerne rozlozenie v trie
-    public class CoordsKeyToBitArray : IKeyToBitArray<(double Lat, double Lon)>
+    public class CoordsKeyToBitArray : IKeyToBitArray<(long Lat, long Lon)>
     {
         public int KeyBitLength => 128; // 64 bitov lat + 64 bitov lon prekladane
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
-        public BitArray ToBitArray((double Lat, double Lon) key)
+        public BitArray ToBitArray((long Lat, long Lon) key)
         {
-            long latBits = BitConverter.DoubleToInt64Bits(key.Lat);
-            long lonBits = BitConverter.DoubleToInt64Bits(key.Lon);
+            long latBits = key.Lat;
+            long lonBits = key.Lon;
 
             // Prekladame bity lat a lon: lat0,lon0,lat1,lon1,...,lat63,lon63
             BitArray result = new BitArray(128);
