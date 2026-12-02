@@ -53,9 +53,9 @@ public class DynamicHashFileTester
         var random = new Random(_seed);
 
         var referenceList = new List<PersonRecord>();
-        int nextId = 1;
+        var activeIds = new HashSet<int>();
 
-        string outputDir = Path.Combine(Environment.CurrentDirectory, "../../..", "output");
+        string outputDir = Path.Combine(Environment.CurrentDirectory, "output");
         string snapshotsDir = Path.Combine(outputDir, "snapshots");
         string binFullPath = Path.Combine(outputDir, Path.GetFileNameWithoutExtension(_outputFileName) + ".bin");
 
@@ -108,13 +108,14 @@ public class DynamicHashFileTester
                 // 1. Operacia Write
                 if (doWriter)
                 {                    
-                    int id = nextId++;
-                    string name = $"Person_{id}_{random.Next(1000, 9999)}";
+                    int id = NextUnusedId(random, activeIds);
+                    string name = $"P{id}";
                     double salary = Math.Round(500.0 + (random.NextDouble() * 4500.0), 2);
 
                     var item = new PersonRecord(id, name, salary);
                     hashFile.Write(item);
                     referenceList.Add(item);
+                    activeIds.Add(id);
                     writeCount++;
                 }
                 // 2. Operacia Delete
@@ -130,6 +131,7 @@ public class DynamicHashFileTester
 
                         hashFile.Delete(itemToDelete.Id);
                         referenceList.RemoveAt(randomIndex);
+                        activeIds.Remove(itemToDelete.Id);
                         deleteCount++;
 
                         // Overime ze Find vracia null pre zmazany kluc
@@ -142,7 +144,7 @@ public class DynamicHashFileTester
                     else
                     {
                         // Pokusime sa zmazat neexistujuci kluc -> musi hodit vynimku
-                        int nonExistingId = nextId + random.Next(100, 100000);
+                        int nonExistingId = NextUnusedId(random, activeIds);
                         bool exceptionThrown = false;
                         try
                         {
@@ -188,7 +190,7 @@ public class DynamicHashFileTester
                     else
                     {
                         // Hladame neexistujuci kluc (vacsi ako akekolvek doteraz vygenerovane ID)
-                        int nonExistingId = nextId + random.Next(100, 100000);
+                        int nonExistingId = NextUnusedId(random, activeIds);
                         var actualItem = hashFile.Find(nonExistingId);
 
                         if (actualItem != null)
@@ -244,6 +246,17 @@ public class DynamicHashFileTester
 
             File.WriteAllText(resultTextFile, showAllOutput, System.Text.Encoding.UTF8);
             Console.WriteLine($"Vystup ShowAllInfo bol uspesne ulozeny do suboru: {resultTextFile}");
+        }
+    }
+
+    private static int NextUnusedId(Random random, HashSet<int> activeIds)
+    {
+        while (true)
+        {
+            int candidate = (int)random.NextInt64(int.MinValue, (long)int.MaxValue + 1);
+            if (activeIds.Contains(candidate))
+                continue;
+            return candidate;
         }
     }
 
