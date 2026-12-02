@@ -51,8 +51,9 @@ namespace GUI
 
         public static string GetDatabaseDirectory()
         {
+            string documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             string dataDirectory = System.IO.Path.GetFullPath(
-                System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Database"));
+                System.IO.Path.Combine(documentsPath, "Database"));
             System.IO.Directory.CreateDirectory(dataDirectory);
             return dataDirectory;
         }
