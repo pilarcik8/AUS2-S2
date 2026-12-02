@@ -24,8 +24,7 @@ namespace GUI
                 return;
             }
 
-            string dataDirectory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoiManager");
+            string dataDirectory = App.GetDatabaseDirectory();
             string[] fileNames =
             {
                 "poi_by_id.bin", "poi_by_id.bin.meta",

@@ -23,8 +23,7 @@ namespace GUI
 
             try
             {
-                var dataDirectory = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoiManager");
+                var dataDirectory = GetDatabaseDirectory();
                 var mainWindow = new MainWindow(selection.BlockFactor, dataDirectory);
                 MainWindow = mainWindow;
                 ShutdownMode = ShutdownMode.OnMainWindowClose;
@@ -49,6 +48,14 @@ namespace GUI
                 Shutdown();
             }
         }
-    }
 
+        public static string GetDatabaseDirectory()
+        {
+            string dataDirectory = System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Database"));
+            System.IO.Directory.CreateDirectory(dataDirectory);
+            return dataDirectory;
+        }
+
+    }
 }

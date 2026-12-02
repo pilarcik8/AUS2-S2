@@ -43,9 +43,16 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
             if (!File.Exists(_metadataPath))
                 throw new InvalidDataException($"Chýba metadata súbor pre hash súbor '{_filePath}'.");
 
-            using FileStream metadataStream = new FileStream(_metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read); // Prístup k súboru: načítanie uloženého block faktora z meta súboru.
-            using BinaryReader reader = new BinaryReader(metadataStream);
-            _blockFactor = reader.ReadInt32();
+            try
+            {
+                using FileStream metadataStream = new FileStream(_metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read); // Prístup k súboru: načítanie uloženého block faktora z meta súboru.
+                using BinaryReader reader = new BinaryReader(metadataStream);
+                _blockFactor = reader.ReadInt32();
+            }
+            catch (EndOfStreamException exception)
+            {
+                throw new InvalidDataException($"Meta dáta hash súboru '{_filePath}' sú neúplné. Vymažte súbory databázy v priečinku Database a vytvorte ju znova.", exception);
+            }
         }
         else
         {
@@ -604,6 +611,8 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     // Vygenerované / upravené pomocou AI - Kapitola 28
     public void SaveStateToDisk()
     {
+        _fileStream.Flush(true); // Prístup k súboru: najprv bezpečne uložiť binárne bloky pred uložením ich meta dát.
+
         string temporaryMetadataPath = _metadataPath + ".tmp";
         using (FileStream metadataStream = new FileStream(temporaryMetadataPath, FileMode.Create, FileAccess.Write, FileShare.None)) // Prístup k súboru: zápis meta dát do dočasného súboru.
         using (BinaryWriter writer = new BinaryWriter(metadataStream))
@@ -630,11 +639,21 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
                 if (node.Left != null)
                     pending.AddLast(node.Left);
             }
+
+            writer.Flush();
+            metadataStream.Flush(true); // Prístup k súboru: fyzické uloženie kompletných meta dát pred ich nahradením.
         }
 
-        File.Move(temporaryMetadataPath, _metadataPath, true); // Prístup k súboru: atomické nahradenie meta súboru dokončenými meta dátami.
+        try
+        {
+            File.Move(temporaryMetadataPath, _metadataPath, true); // Prístup k súboru: nahradenie meta súboru dokončenými meta dátami.
+        }
+        finally
+        {
+            if (File.Exists(temporaryMetadataPath))
+                File.Delete(temporaryMetadataPath);
+        }
 
-        _fileStream.Flush(); // Prístup k súboru: potvrdenie zápisu aktuálneho stavu binárneho súboru.
     }
 
     // Vygenerované / upravené pomocou AI - Kapitola 28, 30

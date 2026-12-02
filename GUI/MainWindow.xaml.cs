@@ -26,7 +26,7 @@ namespace GUI
         }
 
         public MainWindow(int blockFactor) : this(blockFactor,
-            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PoiManager")) { }
+            App.GetDatabaseDirectory()) { }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 67
         private void ShowResults(IEnumerable<PointOfInterest> pois, string header)
