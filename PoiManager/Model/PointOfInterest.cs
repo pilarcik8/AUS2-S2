@@ -18,7 +18,6 @@ namespace PoiManager.Model
         public DateTime CreatedAt { get; }
         public DateTime LastUpdatedAt { get; private set; }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 16
         public PointOfInterest(long id, long latitude, long longitude, String name, String description, String? address)
         {
             Id = id;
@@ -31,7 +30,7 @@ namespace PoiManager.Model
             LastUpdatedAt = DateTime.Now;
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        // Vygenerovane / upravene pomocou AI - Kapitola 66, 16
         public PointOfInterest(long id, long latitude, long longitude, String name, String description, String? address,
                                DateTime createdAt, DateTime lastUpdatedAt)
             : this(id, latitude, longitude, name, description, address)
@@ -40,7 +39,8 @@ namespace PoiManager.Model
             LastUpdatedAt = lastUpdatedAt;
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 16
+        // Keďže adresa môže byť prázdna, pri aktualizácii potrebujem všetky hodnoty
+        // Vygenerovane / upravene pomocou AI - Kapitola 66
         public void UpdateValues(long latitude, long longitude, String name, String description, String? address)
         {
             Latitude = latitude;

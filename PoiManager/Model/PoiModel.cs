@@ -17,7 +17,7 @@ namespace PoiManager.Model
         private const string CsvHeader = "id;name;description;lat;lon;created_at;updated_at";
 
         
-        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16, 55
         public PoiModel(int blockFactor, string dataDirectory)
         {
             Directory.CreateDirectory(dataDirectory);
@@ -57,7 +57,7 @@ namespace PoiManager.Model
             return result;
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16, 55
         public void CreatePOI(string name, long lat, long lon, string desc, string? addr = null)
         {
             ValidateName(name);
@@ -70,7 +70,9 @@ namespace PoiManager.Model
                 longitude:   lon,
                 name:        name,
                 description: desc,
-                address:     addr);
+                    address:     addr,
+                    createdAt:   DateTime.Now,
+                    lastUpdatedAt: DateTime.Now);
 
             WritePOI(poi);
         }
@@ -202,7 +204,7 @@ namespace PoiManager.Model
             return sb.ToString();
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16, 66
         // Export vsetkych POI do CSV suboru
         public void ExportPointsOfInterest(string pathToCSV)
         {
@@ -223,7 +225,7 @@ namespace PoiManager.Model
             }
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16, 66
         // Import POI z CSV suboru
         public void ImportPointsOfInterest(string pathToCSV)
         {
@@ -261,7 +263,7 @@ namespace PoiManager.Model
             }
         }
 
-        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
+        // Vygenerovane / upravene pomocou AI - Kapitola 9, 16, 67
         // Vrati vsetky POI z hash suboru podla ID (sekvencionalne prechadzame vsetky bloky)
         public List<PointOfInterest> GetAllPointsOfInterest()
         {
