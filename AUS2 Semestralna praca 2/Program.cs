@@ -9,12 +9,12 @@ class Program
         var tester = new DynamicHashFileTester();
 
         tester.TestDynamicHashFile(
-            operationsCount: 100,
+            operationsCount: 100000000,
             writeProbability: 50,
             deleteProbability: 40,
             findProbability: 10,
-            seed: 1,
-            blockFactor: 50,
+            seed: 20261201,
+            blockFactor: 1,
             checkInterval: 1
         );
     }

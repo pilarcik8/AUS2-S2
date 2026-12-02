@@ -16,7 +16,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     private readonly int _blockSize;
     private FileStream _fileStream;
 
-    private TrieNode _trieRoot;
+    private TrieNode _trieRoot = new();
     private long _blockCount = 0;
     private readonly LinkedList<long> _freeBlocks = new LinkedList<long>();
 
@@ -659,38 +659,29 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
     // Vygenerované / upravené pomocou AI - Kapitola 28, 30
     private void LoadStateFromDisk()
     {
-        try
+        using FileStream metadataStream = new FileStream(_metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read); // Prístup k súboru: otvorenie meta súboru na čítanie.
+        using BinaryReader reader = new BinaryReader(metadataStream);
+
+        int storedBlockFactor = reader.ReadInt32();
+        if (storedBlockFactor != _blockFactor)
+            throw new InvalidDataException($"Meta dáta hash súboru '{_filePath}' sa zmenili počas načítania.");
+        if (_fileStream.Length == 0)
+            throw new InvalidDataException($"Hash súbor '{_filePath}' má neplatnú veľkosť {_fileStream.Length} B pre block size {_blockSize} B.");
+
+        _blockCount = reader.ReadInt64();
+        if (_blockCount < 1 || _blockCount * _blockSize != _fileStream.Length)
+            throw new InvalidDataException($"Meta dáta hash súboru '{_filePath}' obsahujú neplatný počet blokov: uložené={_blockCount}, veľkosť súboru={_fileStream.Length} B, block size={_blockSize} B.");
+
+        _freeBlocks.Clear();
+        int freeBlockCount = reader.ReadInt32();
+        for (int i = 0; i < freeBlockCount; i++)
         {
-            using FileStream metadataStream = new FileStream(_metadataPath, FileMode.Open, FileAccess.Read, FileShare.Read); // Prístup k súboru: otvorenie meta súboru na čítanie.
-            using BinaryReader reader = new BinaryReader(metadataStream);
-
-            int storedBlockFactor = reader.ReadInt32();
-            if (storedBlockFactor != _blockFactor)
-                throw new InvalidDataException($"Meta dáta hash súboru '{_filePath}' sa zmenili počas načítania.");
-
-            if (_fileStream.Length == 0 || _fileStream.Length % _blockSize != 0)
-                throw new InvalidDataException($"Hash súbor '{_filePath}' má neplatnú veľkosť {_fileStream.Length} B pre block size {_blockSize} B.");
-
-            _blockCount = reader.ReadInt64();
-            if (_blockCount < 1 || _blockCount * _blockSize != _fileStream.Length)
-                throw new InvalidDataException($"Meta dáta hash súboru '{_filePath}' obsahujú neplatný počet blokov: uložené={_blockCount}, veľkosť súboru={_fileStream.Length} B, block size={_blockSize} B.");
-
-            _freeBlocks.Clear();
-            int freeBlockCount = reader.ReadInt32();
-            for (int i = 0; i < freeBlockCount; i++)
-            {
-                long address = reader.ReadInt64();
-                if (address < 0 || address >= _blockCount || _freeBlocks.Contains(address))
-                    throw new InvalidDataException($"Metadata hash súboru '{_filePath}' obsahujú neplatný free-list.");
-                _freeBlocks.AddLast(address);
-            }
-
-            _trieRoot = ReadTrieNode(reader);
+            long address = reader.ReadInt64();
+            if (address < 0 || address >= _blockCount || _freeBlocks.Contains(address))
+                throw new InvalidDataException($"Metadata hash súboru '{_filePath}' obsahujú neplatný free-list.");
+            _freeBlocks.AddLast(address);
         }
-        catch (EndOfStreamException exception)
-        {
-            throw new InvalidDataException($"Meta dáta hash súboru '{_filePath}' sú neúplné alebo poškodené. Databázu treba vytvoriť znova.", exception);
-        }
+        _trieRoot = ReadTrieNode(reader);
     }
 
     // Vygenerované / upravené pomocou AI - Kapitola 28
@@ -713,6 +704,10 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
             {
                 frame.Value.Node.Left = child;
                 frame.Value = (frame.Value.Node, frame.Value.HasLeft, frame.Value.HasRight, true, frame.Value.RightAssigned);
+                // Uzol s iba ľavým potomkom je po jeho priradení kompletný.
+                // Odstráň rodičovský rámec ešte pred vložením rámca podstromu potomka.
+                if (!frame.Value.HasRight)
+                    pending.RemoveLast();
             }
             else if (frame.Value.HasRight && !frame.Value.RightAssigned)
             {

@@ -38,15 +38,6 @@ namespace GUI
                     MessageBoxImage.Error);
                 Shutdown();
             }
-            catch (IOException exception)
-            {
-                MessageBox.Show(
-                    $"Databázové súbory sa nedajú otvoriť: {exception.Message}",
-                    "Chyba databázy",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Error);
-                Shutdown();
-            }
         }
 
         public static string GetDatabaseDirectory()
