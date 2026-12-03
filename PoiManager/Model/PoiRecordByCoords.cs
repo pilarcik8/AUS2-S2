@@ -7,15 +7,15 @@ using Data.DataStructures.DymHashFile;
 namespace PoiManager.Model
 {
     // Súradnicový záznam uchováva kompletné údaje jedného alebo dvoch POI na pozícii.
-    public class PoiRecordByCoords : IRecord<(long Lat, long Lon)>
+    public class PoiRecordByCoords : IRecord<(int Lat, int Lon)>
     {
         public const int MaxNameChars = 10;
         public const int MaxDescriptionChars = 12;
         public const int MaxAddressChars = 50;
 
         public long Id { get; set; }
-        public long Latitude { get; set; }
-        public long Longitude { get; set; }
+        public int Latitude { get; set; }
+        public int Longitude { get; set; }
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string? Address { get; set; }
@@ -30,7 +30,7 @@ namespace PoiManager.Model
         public DateTime SecondCreatedAt { get; set; }
         public DateTime SecondUpdatedAt { get; set; }
 
-        public (long Lat, long Lon) Key => (Latitude, Longitude);
+        public (int Lat, int Lon) Key => (Latitude, Longitude);
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
         public PoiRecordByCoords() { }
@@ -85,7 +85,8 @@ namespace PoiManager.Model
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
         public int GetByteSize() =>
-            4 * sizeof(long) + // ID, súradnice a ID druhého POI
+            2 * sizeof(long) + // ID prvého a druhého POI
+            2 * sizeof(int) + // zemepisná šírka a dĺžka
             2 * MaxNameChars * sizeof(char) +
             2 * MaxDescriptionChars * sizeof(char) +
             2 * MaxAddressChars * sizeof(char) +
@@ -98,8 +99,8 @@ namespace PoiManager.Model
             byte[] buffer = new byte[GetByteSize()];
             int offset = 0;
             WriteLong(buffer, ref offset, Id);
-            WriteLong(buffer, ref offset, Latitude);
-            WriteLong(buffer, ref offset, Longitude);
+            WriteInt(buffer, ref offset, Latitude);
+            WriteInt(buffer, ref offset, Longitude);
             WriteFixedString(buffer, ref offset, Name, MaxNameChars);
             WriteFixedString(buffer, ref offset, Description, MaxDescriptionChars);
             WriteFixedString(buffer, ref offset, Address ?? string.Empty, MaxAddressChars);
@@ -122,8 +123,8 @@ namespace PoiManager.Model
         {
             int offset = 0;
             Id = ReadLong(bytes, ref offset);
-            Latitude = ReadLong(bytes, ref offset);
-            Longitude = ReadLong(bytes, ref offset);
+            Latitude = ReadInt(bytes, ref offset);
+            Longitude = ReadInt(bytes, ref offset);
             Name = ReadFixedString(bytes, ref offset, MaxNameChars);
             Description = ReadFixedString(bytes, ref offset, MaxDescriptionChars);
             string address = ReadFixedString(bytes, ref offset, MaxAddressChars);
@@ -158,6 +159,19 @@ namespace PoiManager.Model
             offset += sizeof(long);
             return value;
         }
+
+    private static void WriteInt(byte[] buffer, ref int offset, int value)
+    {
+        Array.Copy(BitConverter.GetBytes(value), 0, buffer, offset, sizeof(int));
+        offset += sizeof(int);
+    }
+
+    private static int ReadInt(byte[] buffer, ref int offset)
+    {
+        int value = BitConverter.ToInt32(buffer, offset);
+        offset += sizeof(int);
+        return value;
+    }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
         private static void WriteFixedString(byte[] buffer, ref int offset, string value, int maxChars)
@@ -195,18 +209,18 @@ namespace PoiManager.Model
         }
     }
 
-    public class CoordsKeyToBitArray : IKeyToBitArray<(long Lat, long Lon)>
+    public class CoordsKeyToBitArray : IKeyToBitArray<(int Lat, int Lon)>
     {
-        public int KeyBitLength => 128;
+        public int KeyBitLength => 64;
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9
-        public BitArray ToBitArray((long Lat, long Lon) key)
+        public BitArray ToBitArray((int Lat, int Lon) key)
         {
-            BitArray result = new(128);
-            for (int i = 0; i < 64; i++)
+            BitArray result = new(64);
+            for (int i = 0; i < 32; i++)
             {
-                result[i * 2] = ((key.Lat >> (63 - i)) & 1L) == 1L;
-                result[i * 2 + 1] = ((key.Lon >> (63 - i)) & 1L) == 1L;
+                result[i * 2] = ((key.Lat >> (31 - i)) & 1) == 1;
+                result[i * 2 + 1] = ((key.Lon >> (31 - i)) & 1) == 1;
             }
             return result;
         }

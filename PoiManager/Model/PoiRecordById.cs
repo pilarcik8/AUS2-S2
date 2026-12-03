@@ -17,8 +17,8 @@ namespace PoiManager.Model
 
         // Pocet bajtov na disk:
         // long Id         = 8
-        // long Lat * 100000 = 8
-        // long Lon * 100000 = 8
+        // int Lat * 100000 = 4
+        // int Lon * 100000 = 4
         // Name            = MaxNameChars * 2         (UTF-16)
         // Description     = MaxDescriptionChars * 2  (UTF-16)
         // Address         = MaxAddressChars * 2      (UTF-16)
@@ -26,11 +26,11 @@ namespace PoiManager.Model
         // long UpdatedAt  = 8  (Ticks)
         // byte HasAddress = 1
         // ---------------------
-        // Total = 8+8+8 + 20+24+100 + 8+8+1 = 185 bajtov
+        // Total = 8+4+4 + 20+24+100 + 8+8+1 = 177 bajtov
 
         public long     Id          { get; set; }
-        public long     Latitude    { get; set; }
-        public long     Longitude   { get; set; }
+        public int      Latitude    { get; set; }
+        public int      Longitude   { get; set; }
         public string   Name        { get; set; } = string.Empty;
         public string   Description { get; set; } = string.Empty;
         public string?  Address     { get; set; }
@@ -74,8 +74,8 @@ namespace PoiManager.Model
         public int GetByteSize()
         {
             return sizeof(long)   // Id
-                 + sizeof(long)   // Latitude * 100000
-                 + sizeof(long)   // Longitude * 100000
+                 + sizeof(int)    // Latitude * 100000
+                 + sizeof(int)    // Longitude * 100000
                  + MaxNameChars        * sizeof(char) // Name UTF-16
                  + MaxDescriptionChars * sizeof(char) // Description UTF-16
                  + MaxAddressChars     * sizeof(char) // Address UTF-16
@@ -95,12 +95,12 @@ namespace PoiManager.Model
             offset += sizeof(long);
 
             // Latitude
-            Array.Copy(BitConverter.GetBytes(Latitude), 0, buf, offset, sizeof(long));
-            offset += sizeof(long);
+            Array.Copy(BitConverter.GetBytes(Latitude), 0, buf, offset, sizeof(int));
+            offset += sizeof(int);
 
             // Longitude
-            Array.Copy(BitConverter.GetBytes(Longitude), 0, buf, offset, sizeof(long));
-            offset += sizeof(long);
+            Array.Copy(BitConverter.GetBytes(Longitude), 0, buf, offset, sizeof(int));
+            offset += sizeof(int);
 
             // Name (pevna dlzka)
             WriteFixedString(buf, ref offset, Name, MaxNameChars);
@@ -131,8 +131,8 @@ namespace PoiManager.Model
             int offset = 0;
 
             Id      = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
-            Latitude  = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
-            Longitude = BitConverter.ToInt64(bytes, offset); offset += sizeof(long);
+            Latitude  = BitConverter.ToInt32(bytes, offset); offset += sizeof(int);
+            Longitude = BitConverter.ToInt32(bytes, offset); offset += sizeof(int);
 
             Name        = ReadFixedString(bytes, ref offset, MaxNameChars);
             Description = ReadFixedString(bytes, ref offset, MaxDescriptionChars);

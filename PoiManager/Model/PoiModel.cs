@@ -11,7 +11,7 @@ namespace PoiManager.Model
     public class PoiModel : IDisposable
     {
         private readonly DynamicHashFile<long, PoiRecordById>? _hashById;
-        private readonly DynamicHashFile<(long, long), PoiRecordByCoords>? _hashByCoords;
+        private readonly DynamicHashFile<(int, int), PoiRecordByCoords>? _hashByCoords;
 
         private long _nextId = 0;
         private const string CsvHeader = "id;name;description;lat;lon;address;created_at;updated_at";
@@ -28,7 +28,7 @@ namespace PoiManager.Model
             _hashById     = new DynamicHashFile<long, PoiRecordById>(
                                 idFilePath, blockFactor, new LongKeyToBitArray());
 
-            _hashByCoords = new DynamicHashFile<(long, long), PoiRecordByCoords>(
+            _hashByCoords = new DynamicHashFile<(int, int), PoiRecordByCoords>(
                                 coordFilePath, blockFactor, new CoordsKeyToBitArray());
 
             // Po reštarte pokračujeme za najvyšším existujúcim ID, aby sa ID neopakovali.
@@ -48,7 +48,7 @@ namespace PoiManager.Model
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
-        public List<PointOfInterest> FindByCoords(long lat, long lon)
+        public List<PointOfInterest> FindByCoords(int lat, int lon)
         {            
             PoiRecordByCoords? indexRecord = _hashByCoords!.Find((lat, lon));
             if (indexRecord == null) return new List<PointOfInterest>();
@@ -60,7 +60,7 @@ namespace PoiManager.Model
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9, 16, 55
-        public void CreatePOI(string name, long lat, long lon, string desc, string? addr = null)
+        public void CreatePOI(string name, int lat, int lon, string desc, string? addr = null)
         {
             ValidateName(name);
             ValidateDescription(desc);
@@ -108,7 +108,7 @@ namespace PoiManager.Model
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
-        private List<PoiRecordByCoords> FindByCoordsDirect(long lat, long lon)
+        private List<PoiRecordByCoords> FindByCoordsDirect(int lat, int lon)
         {
             var result = new List<PoiRecordByCoords>();
             PoiRecordByCoords? rec = _hashByCoords!.Find((lat, lon));
@@ -341,14 +341,14 @@ namespace PoiManager.Model
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 16
-        private static long ParseCoordinate(string text)
+        private static int ParseCoordinate(string text)
         {
             double value = double.Parse(text, CultureInfo.InvariantCulture);
-            return checked((long)Math.Round(value * 100000d, 0, MidpointRounding.AwayFromZero));
+            return checked((int)Math.Round(value * 100000d, 0, MidpointRounding.AwayFromZero));
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 16
-        private static string FormatCoordinate(long value)
+        private static string FormatCoordinate(int value)
         {
             return (value / 100000d).ToString("0.#####", CultureInfo.InvariantCulture);
         }

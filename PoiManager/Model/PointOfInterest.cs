@@ -8,8 +8,8 @@ namespace PoiManager.Model
     public class PointOfInterest
     {
         public long Id { get; }
-        public long Latitude { get; private set; }
-        public long Longitude { get; private set; }
+        public int Latitude { get; private set; }
+        public int Longitude { get; private set; }
         public string LatitudeText => (Latitude / 100000d).ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
         public string LongitudeText => (Longitude / 100000d).ToString("0.#####", System.Globalization.CultureInfo.InvariantCulture);
         public String Name { get; private set; }
@@ -18,7 +18,7 @@ namespace PoiManager.Model
         public DateTime CreatedAt { get; }
         public DateTime LastUpdatedAt { get; private set; }
 
-        public PointOfInterest(long id, long latitude, long longitude, String name, String description, String? address)
+        public PointOfInterest(long id, int latitude, int longitude, String name, String description, String? address)
         {
             Id = id;
             Latitude = latitude;
@@ -31,7 +31,7 @@ namespace PoiManager.Model
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 66, 16
-        public PointOfInterest(long id, long latitude, long longitude, String name, String description, String? address,
+        public PointOfInterest(long id, int latitude, int longitude, String name, String description, String? address,
                                DateTime createdAt, DateTime lastUpdatedAt)
             : this(id, latitude, longitude, name, description, address)
         {
@@ -41,7 +41,7 @@ namespace PoiManager.Model
 
         // Keďže adresa môže byť prázdna, pri aktualizácii potrebujem všetky hodnoty
         // Vygenerovane / upravene pomocou AI - Kapitola 66
-        public void UpdateValues(long latitude, long longitude, String name, String description, String? address)
+        public void UpdateValues(int latitude, int longitude, String name, String description, String? address)
         {
             Latitude = latitude;
             Longitude = longitude;

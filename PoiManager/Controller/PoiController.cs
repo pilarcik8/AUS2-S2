@@ -28,7 +28,7 @@ namespace PoiManager.Controller
         // Vygenerovane / upravene pomocou AI - Kapitola 16
         public List<PointOfInterest> FindAtPosition(string lat1, string lon1, string lat2, string lon2)
         {
-            long lat = ParseLatitude(lat1), lon = ParseLongitude(lon1);
+            int lat = ParseLatitude(lat1), lon = ParseLongitude(lon1);
             return _model.FindByCoords(lat, lon);
         }
 
@@ -46,8 +46,8 @@ namespace PoiManager.Controller
         // Vygenerovane / upravene pomocou AI - Kapitola 9, 16
         public List<PointOfInterest> FindByCoords(string latText, string lonText)
         {
-            long lat = ParseLatitude(latText);
-            long lon = ParseLongitude(lonText);
+            int lat = ParseLatitude(latText);
+            int lon = ParseLongitude(lonText);
             return _model.FindByCoords(lat, lon);
         }
 
@@ -57,8 +57,8 @@ namespace PoiManager.Controller
         {
             ValidateName(name);
             ValidateDescription(description);
-            long lat = ParseLatitude(latText);
-            long lon = ParseLongitude(lonText);
+            int lat = ParseLatitude(latText);
+            int lon = ParseLongitude(lonText);
             _model.CreatePOI(name.Trim(), lat, lon, description.Trim(), NullIfEmpty(address));
         }
 
@@ -172,7 +172,7 @@ namespace PoiManager.Controller
         private static string? NullIfEmpty(string text)
             => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         // Vygenerovane / upravene pomocou AI - Kapitola 16
-        private static long ParseLatitude(string text)
+        private static int ParseLatitude(string text)
         {
             double v = ParseDouble(text, "Zemepisna sirka");
             if (v < -90 || v > 90)
@@ -181,7 +181,7 @@ namespace PoiManager.Controller
         }
 
 
-        private static long ParseLongitude(string text)
+        private static int ParseLongitude(string text)
         {
             double v = ParseDouble(text, "Zemepisna dlzka");
             if (v < -180 || v > 180)
@@ -190,8 +190,8 @@ namespace PoiManager.Controller
         }
 
         // Vygenerovane / upravene pomocou AI - Kapitola 16
-        private static long ScaleCoordinate(double value)
-            => checked((long)Math.Round(value * 100000d, 0, MidpointRounding.AwayFromZero));
+        private static int ScaleCoordinate(double value)
+            => checked((int)Math.Round(value * 100000d, 0, MidpointRounding.AwayFromZero));
 
         // Vygenerovane / upravene pomocou AI - Kapitola 16
         private static string FormatCoordinate(double value)
