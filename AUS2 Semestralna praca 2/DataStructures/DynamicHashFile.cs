@@ -467,7 +467,7 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
         sb.AppendLine($"Pocet volnych blokov: {_freeBlocks.Count}");
         sb.AppendLine($"Volne bloky: {(_freeBlocks.Count == 0 ? "ziadne" : string.Join(", ", _freeBlocks))}");
         sb.AppendLine(new string('-', 65));
-        /*
+        
         // Listy trie a ich mapovanie
         List<(string Prefix, long Address)> leaves = new List<(string, long)>();
         CollectLeavesIterative(_trieRoot, leaves);
@@ -479,9 +479,16 @@ public class DynamicHashFile<TKey, TRecord> : IDisposable
             sb.AppendLine($"  Prefix '{prefix}' -> Blok #{leaf.Address}");
         }
         sb.AppendLine(new string('-', 65));
-        */
+        
         for (long address = 0; address < _blockCount; address++)
         {
+            if (_freeBlocks.Contains(address))
+            {
+                sb.AppendLine($"Blok #{address} (voľný):");
+                sb.AppendLine("  -- starý obsah bloku sa nepoužíva --");
+                continue;
+            }
+
             Block<TKey, TRecord> block = ReadBlockFromFile(address);
             sb.AppendLine($"Blok #{address} (Pocet platnych zaznamov: {block.ValidCount}/{block.BlockFactor}):");
             if (block.ValidCount == 0)
